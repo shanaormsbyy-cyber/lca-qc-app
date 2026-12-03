@@ -148,6 +148,32 @@ module.exports = (db, { uploadsDir }) => {
     res.json({ ok: true, ...out });
   });
 
+  // Add specific assessment criteria the trainee missed to their training plan, one step each
+  // ("Skill — criterion"), so the plan focuses on just those points. body: { criteria: [text] }
+  router.post('/:id/add-criteria-to-plan', (req, res) => {
+    const c = db.prepare('SELECT c.*, k.name AS skill_name FROM competencies c JOIN skills k ON k.id = c.skill_id WHERE c.id = ?').get(Number(req.params.id));
+    if (!c) return res.status(404).json({ error: 'Not found' });
+    const criteria = [...new Set(((req.body && req.body.criteria) || []).map(t => String(t || '').trim()).filter(Boolean))];
+    if (!criteria.length) return res.status(400).json({ error: 'Choose at least one criterion' });
+    const { ensurePlanFor } = require('./foundations');
+    const planId = ensurePlanFor(db, c.staff_id, req.manager.id);
+    if (!planId) return res.status(404).json({ error: 'Trainee not found' });
+    const exists = db.prepare('SELECT 1 FROM plan_modules WHERE plan_id = ? AND title = ?');
+    let added = 0;
+    db.tx(() => {
+      let order = db.prepare('SELECT COALESCE(MAX(sort_order), -1) m FROM plan_modules WHERE plan_id = ?').get(planId).m;
+      const ins = db.prepare('INSERT INTO plan_modules (plan_id, title, notes, skill_id, sort_order) VALUES (?, ?, ?, ?, ?)');
+      for (const text of criteria) {
+        const title = `${c.skill_name} — ${text}`;
+        if (exists.get(planId, title)) continue;
+        ins.run(planId, title, null, c.skill_id, ++order);
+        added++;
+      }
+    });
+    emit();
+    res.json({ ok: true, plan_id: planId, added });
+  });
+
   // Assess a whole room for one trainee: a level for each skill in the room; skills not yet
   // competent can be added to their training plan in the same step.
   // body: { staff_id, room_id, date?, notes?, results: [{ skill_id, level, add_to_plan }] }

@@ -169,6 +169,7 @@ export function AssessmentModal({ competency, onClose }) {
   const [last, setLast] = useState(null);
   const [form, setForm] = useState({ date: todayStr(), level: 'practicing', notes: '' });
   const [ticks, setTicks] = useState([]);
+  const [toPlan, setToPlan] = useState([]); // criterion ids (not met) to add to the training plan
   const [files, setFiles] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -186,9 +187,19 @@ export function AssessmentModal({ competency, onClose }) {
     fd.append('notes', form.notes);
     fd.append('criteria_json', JSON.stringify((skill?.criteria || []).map(c => ({ text: c.text, met: ticks.includes(c.id) }))));
     files.forEach(f => fd.append('photos', f));
-    try { await api.post(`/competencies/${comp.id}/assessments`, fd); onClose(true); }
+    const planTexts = (skill?.criteria || []).filter(c => toPlan.includes(c.id) && !ticks.includes(c.id)).map(c => c.text);
+    try {
+      await api.post(`/competencies/${comp.id}/assessments`, fd);
+      if (planTexts.length) await api.post(`/competencies/${comp.id}/add-criteria-to-plan`, { criteria: planTexts });
+      onClose(true);
+    }
     catch (e) { setError(errMsg(e)); } finally { setBusy(false); }
   };
+  const toggleTick = (id) => {
+    setTicks(t => t.includes(id) ? t.filter(x => x !== id) : [...t, id]);
+    setToPlan(p => p.filter(x => x !== id)); // a met criterion doesn't need adding
+  };
+  const togglePlan = (id) => setToPlan(p => p.includes(id) ? p.filter(x => x !== id) : [...p, id]);
 
   return (
     <Modal title={comp ? `Assess ${comp.skill_name} — ${comp.staff_name}` : 'Run Assessment'} onClose={() => onClose(false)} footer={<>
@@ -221,9 +232,21 @@ export function AssessmentModal({ competency, onClose }) {
       </div>
       {skill && skill.criteria.length > 0 && (
         <Field label="Criteria">
-          {skill.criteria.map(c => (
-            <label key={c.id} className="check-row"><input type="checkbox" checked={ticks.includes(c.id)} onChange={() => setTicks(t => t.includes(c.id) ? t.filter(x => x !== c.id) : [...t, c.id])} /><span>{c.text}</span></label>
-          ))}
+          <p className="muted small" style={{ marginTop: -2, marginBottom: 6 }}>Tick what they did well. For anything they missed, tap <b>Add to plan</b> to put just that point in their training plan.</p>
+          {skill.criteria.map(c => {
+            const met = ticks.includes(c.id);
+            const planned = toPlan.includes(c.id);
+            return (
+              <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <label className="check-row grow"><input type="checkbox" checked={met} onChange={() => toggleTick(c.id)} /><span>{c.text}</span></label>
+                {!met && (
+                  <button type="button" className={`btn btn-sm ${planned ? 'btn-primary' : 'btn-ghost'}`} style={{ whiteSpace: 'nowrap' }} onClick={() => togglePlan(c.id)}>
+                    {planned ? '✓ Adding to plan' : '+ Add to plan'}
+                  </button>
+                )}
+              </div>
+            );
+          })}
         </Field>
       )}
       <Field label="Notes"><textarea className="form-textarea" value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} placeholder="What went well, what to work on" /></Field>
