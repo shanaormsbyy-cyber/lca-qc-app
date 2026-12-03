@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowUp, ArrowDown, Trash2, Plus, ChevronDown, ChevronRight, Pencil } from 'lucide-react';
 import api, { errMsg } from '../api';
@@ -32,6 +32,13 @@ function SkillEditor({ skill, rooms, onDone }) {
     criteria: skill.criteria.map(c => ({ title: c.text })),
   });
   const [error, setError] = useState('');
+  // "Required" is one setting shown in two places (the skill's header and this form): keep them in step
+  // and save it straight away, like the header tick.
+  useEffect(() => { setForm(f => ({ ...f, required: !!skill.required })); }, [skill.required]);
+  const setRequired = async (v) => {
+    setForm(f => ({ ...f, required: v }));
+    try { await api.put(`/skills/${skill.id}`, { required: v ? 1 : 0 }); } catch (e) { setError(errMsg(e)); }
+  };
   const save = async () => {
     try {
       await api.put(`/skills/${skill.id}`, {
@@ -60,7 +67,7 @@ function SkillEditor({ skill, rooms, onDone }) {
           ))}
         </div>
       </div>
-      <label className="check-row mb-4"><input type="checkbox" checked={form.required} onChange={e => setForm({ ...form, required: e.target.checked })} /><span><b>Required for sign-off</b> — every new hire gets this skill</span></label>
+      <label className="check-row mb-4"><input type="checkbox" checked={form.required} onChange={e => setRequired(e.target.checked)} /><span><b>Required for sign-off</b> — every new hire gets this skill</span></label>
       <div className="form-group"><label className="form-label">Assessment criteria</label>
         <ListEditor items={form.criteria} onChange={v => setForm({ ...form, criteria: v })} placeholder="e.g. No streaks on glass" /></div>
       {error && <div className="form-error">{error}</div>}
