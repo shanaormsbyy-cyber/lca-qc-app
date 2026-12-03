@@ -263,3 +263,8 @@
 .hub-root .level-ladder { flex-direction: column; }
  }
 
+
+/* Competencies page: narrower side panel so the room matrix (skill + trainee) fits */
+@media (min-width: 1101px) {
+.hub-root .two-col.side-narrow { grid-template-columns: minmax(0, 1fr) 270px; }
+}

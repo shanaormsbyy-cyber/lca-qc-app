@@ -2,7 +2,8 @@ const express = require('express');
 const { emit } = require('../emitter');
 
 function loadSkills(db, includeArchived) {
-  const skills = db.prepare(`SELECT * FROM skills ${includeArchived ? '' : 'WHERE archived = 0'} ORDER BY sort_order, id`).all();
+  const skills = db.prepare(`SELECT k.*, r.name AS room_name FROM skills k LEFT JOIN competency_rooms r ON r.id = k.room_id
+    ${includeArchived ? '' : 'WHERE k.archived = 0'} ORDER BY k.sort_order, k.id`).all();
   const crit = db.prepare('SELECT id, text FROM skill_criteria WHERE skill_id = ? ORDER BY sort_order, id');
   const mods = db.prepare('SELECT id, title, notes FROM skill_default_modules WHERE skill_id = ? ORDER BY sort_order, id');
   return skills.map(s => ({ ...s, criteria: crit.all(s.id), default_modules: mods.all(s.id) }));
@@ -13,12 +14,59 @@ module.exports = (db) => {
 
   router.get('/', (req, res) => res.json(loadSkills(db, req.query.include_archived === '1')));
 
+  // ── Rooms (groups of skills) ──
+  router.get('/rooms', (req, res) => {
+    const all = req.query.include_archived === '1';
+    res.json(db.prepare(`SELECT * FROM competency_rooms ${all ? '' : 'WHERE archived = 0'} ORDER BY sort_order, id`).all());
+  });
+
+  router.post('/rooms', (req, res) => {
+    const name = String((req.body && req.body.name) || '').trim();
+    if (!name) return res.status(400).json({ error: 'Room name is required' });
+    const max = db.prepare('SELECT COALESCE(MAX(sort_order), -1) m FROM competency_rooms').get().m;
+    const id = Number(db.prepare('INSERT INTO competency_rooms (name, sort_order) VALUES (?, ?)').run(name, max + 1).lastInsertRowid);
+    emit();
+    res.json({ id });
+  });
+
+  router.put('/rooms/order', (req, res) => {
+    const ids = (req.body && req.body.ids) || [];
+    if (!Array.isArray(ids)) return res.status(400).json({ error: 'ids must be a list' });
+    db.tx(() => { const up = db.prepare('UPDATE competency_rooms SET sort_order = ? WHERE id = ?'); ids.forEach((id, i) => up.run(i, Number(id))); });
+    emit();
+    res.json({ ok: true });
+  });
+
+  router.put('/rooms/:id', (req, res) => {
+    const id = Number(req.params.id);
+    const room = db.prepare('SELECT * FROM competency_rooms WHERE id = ?').get(id);
+    if (!room) return res.status(404).json({ error: 'Room not found' });
+    const b = req.body || {};
+    if (b.name !== undefined && !String(b.name).trim()) return res.status(400).json({ error: 'Room name is required' });
+    db.prepare('UPDATE competency_rooms SET name = ?, archived = ? WHERE id = ?').run(
+      b.name !== undefined ? String(b.name).trim() : room.name,
+      b.archived !== undefined ? (b.archived ? 1 : 0) : room.archived, id);
+    emit();
+    res.json({ ok: true });
+  });
+
+  // Deleting a room keeps its skills (they move to "Other").
+  router.delete('/rooms/:id', (req, res) => {
+    const id = Number(req.params.id);
+    db.tx(() => {
+      db.prepare('UPDATE skills SET room_id = NULL WHERE room_id = ?').run(id);
+      db.prepare('DELETE FROM competency_rooms WHERE id = ?').run(id);
+    });
+    emit();
+    res.json({ ok: true });
+  });
+
   router.post('/', (req, res) => {
-    const { name, icon, category, required } = req.body || {};
+    const { name, icon, category, required, room_id } = req.body || {};
     if (!name || !String(name).trim()) return res.status(400).json({ error: 'Name is required' });
     const max = db.prepare('SELECT COALESCE(MAX(sort_order), -1) m FROM skills').get().m;
-    const id = db.prepare('INSERT INTO skills (name, icon, category, required, sort_order) VALUES (?, ?, ?, ?, ?)')
-      .run(String(name).trim(), icon || 'badge-check', category || null, required ? 1 : 0, max + 1).lastInsertRowid;
+    const id = db.prepare('INSERT INTO skills (name, icon, category, required, sort_order, room_id) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(String(name).trim(), icon || 'badge-check', category || null, required ? 1 : 0, max + 1, room_id ? Number(room_id) : null).lastInsertRowid;
     emit();
     res.json({ id: Number(id) });
   });
@@ -40,12 +88,13 @@ module.exports = (db) => {
     const b = req.body || {};
     if (b.name !== undefined && !String(b.name).trim()) return res.status(400).json({ error: 'Name is required' });
     db.tx(() => {
-      db.prepare('UPDATE skills SET name=?, icon=?, category=?, required=?, archived=? WHERE id=?').run(
+      db.prepare('UPDATE skills SET name=?, icon=?, category=?, required=?, archived=?, room_id=? WHERE id=?').run(
         b.name !== undefined ? String(b.name).trim() : existing.name,
         b.icon !== undefined ? b.icon : existing.icon,
         b.category !== undefined ? b.category : existing.category,
         b.required !== undefined ? (b.required ? 1 : 0) : existing.required,
         b.archived !== undefined ? (b.archived ? 1 : 0) : existing.archived,
+        b.room_id !== undefined ? (b.room_id ? Number(b.room_id) : null) : existing.room_id,
         id,
       );
       if (Array.isArray(b.criteria)) {

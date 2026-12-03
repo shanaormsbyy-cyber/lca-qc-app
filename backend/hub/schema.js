@@ -263,9 +263,21 @@ function applySchema(db) {
     'ALTER TABLE checklist_template_items ADD COLUMN details TEXT',
     'ALTER TABLE onboarding_checklist_items ADD COLUMN details TEXT',
     "ALTER TABLE caddy_items ADD COLUMN category TEXT DEFAULT 'chemicals'",  // chemicals | tools | equipment
+    'ALTER TABLE skills ADD COLUMN room_id INTEGER',                         // competency room the skill belongs to
   ]) {
     try { db.exec(sql); } catch (_) { /* already exists */ }
   }
+
+  // Competency rooms group skills (e.g. Bathroom → Toilet cleaning, Shower cleaning).
+  db.exec(`
+  CREATE TABLE IF NOT EXISTS competency_rooms (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    icon TEXT DEFAULT 'door-open',
+    sort_order INTEGER DEFAULT 0,
+    archived INTEGER DEFAULT 0
+  );
+  `);
 
   // Foundations has its own room list (separate from competency skills).
   db.exec(`

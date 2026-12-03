@@ -75,12 +75,13 @@ module.exports.traineesRouter = (db) => {
     if (!staff) return res.status(404).json({ error: 'Not found' });
     const o = db.prepare(`SELECT o.*, m.name AS trainer_name FROM onboardings o LEFT JOIN managers m ON m.id = o.trainer_id
       WHERE o.staff_id = ?`).get(sid);
-    const competencies = db.prepare(`SELECT c.*, k.name AS skill_name, k.icon AS skill_icon,
+    const competencies = db.prepare(`SELECT c.*, k.name AS skill_name, k.icon AS skill_icon, k.room_id, r.name AS room_name,
         (SELECT MAX(a.date) FROM assessments a WHERE a.competency_id = c.id) AS last_assessed,
         EXISTS (SELECT 1 FROM plan_modules pm JOIN plans p ON p.id = pm.plan_id
                 WHERE p.staff_id = c.staff_id AND p.is_template = 0 AND p.status IN ('draft', 'active')
                   AND pm.skill_id = c.skill_id AND pm.title NOT LIKE 'Foundations — %') AS in_plan
-      FROM competencies c JOIN skills k ON k.id = c.skill_id WHERE c.staff_id = ? ORDER BY k.sort_order, k.id`).all(sid)
+      FROM competencies c JOIN skills k ON k.id = c.skill_id LEFT JOIN competency_rooms r ON r.id = k.room_id
+      WHERE c.staff_id = ? ORDER BY CASE WHEN r.id IS NULL THEN 1 ELSE 0 END, r.sort_order, k.sort_order, k.id`).all(sid)
       .map(c => ({ ...c, status: competencyStatus(c, t) }));
     const plans = db.prepare(`SELECT p.*, m.name AS trainer_name,
         (SELECT COUNT(*) FROM plan_modules pm WHERE pm.plan_id = p.id) AS modules_total,

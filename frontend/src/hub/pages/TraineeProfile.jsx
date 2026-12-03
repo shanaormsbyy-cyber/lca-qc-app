@@ -5,7 +5,7 @@ import deleteTeamMember from '../lib/deleteMember';
 import api from '../api';
 import useLoad from '../hooks/useLoad';
 import { Panel, ProgressBar, ProgressCell, StatusPill, Avatar, JourneyStrip, EmptyState, Loading, TypeTag } from '../components/ui';
-import { AssessmentModal, AssignAssessmentModal, CompetencyActionModal, StageControl, AlreadyTrainedModal, StartShadowModal, addCompetencyToPlan } from '../components/modals';
+import { AssessmentModal, AssignAssessmentModal, CompetencyActionModal, StageControl, AlreadyTrainedModal, StartShadowModal, AssessRoomModal, addCompetencyToPlan } from '../components/modals';
 import { fmtDate, LEVELS, PLAN_TYPES } from '../lib/format';
 
 // Summary only — the checklist itself lives on the full onboarding page.
@@ -50,10 +50,19 @@ export default function TraineeProfile() {
   const [menu, setMenu] = useState(null);
   const [trained, setTrained] = useState(false);
   const [shadow, setShadow] = useState(false);
+  const [assessRoom, setAssessRoom] = useState(null); // room id
 
   if (!d) return <Loading />;
   const ob = d.onboarding;
   const comps = d.competencies.map(c => ({ ...c, staff_name: d.staff.name }));
+  // Competencies grouped by room (already in room order from the server); skills with no room under Other.
+  const roomGroups = [];
+  for (const c of comps) {
+    const key = c.room_id || 'other';
+    let g = roomGroups.find(x => x.key === key);
+    if (!g) { g = { key, room_id: c.room_id || null, name: c.room_name || 'Other', rows: [] }; roomGroups.push(g); }
+    g.rows.push(c);
+  }
 
   return (
     <div className="stack">
@@ -87,13 +96,21 @@ export default function TraineeProfile() {
 
       <div className="two-col">
         <div className="stack">
-          <Panel title="Competencies" icon="award" right={<button className="btn btn-primary btn-sm" onClick={() => setAssign(true)}>+ Add skill</button>}>
+          <Panel title="Competencies" icon="award" right={<div className="row-gap"><button className="btn btn-secondary btn-sm" onClick={() => setAssessRoom('pick')}>Assess a room</button><button className="btn btn-primary btn-sm" onClick={() => setAssign(true)}>+ Add skill</button></div>}>
             {comps.length === 0 ? <EmptyState icon="award" text="No skills assigned yet." /> : (
               <div className="table-scroll">
                 <table className="hub-table">
                   <thead><tr><th>Skill</th><th>Level</th><th>Status</th><th>Due</th><th /></tr></thead>
                   <tbody>
-                    {comps.map(c => (
+                    {roomGroups.map(g => (
+                    <React.Fragment key={g.key}>
+                    <tr className="group-row"><td colSpan={5}>
+                      <span className="row-gap" style={{ justifyContent: 'space-between' }}>
+                        <span>{g.name} · {g.rows.filter(c => c.status === 'competent').length} of {g.rows.length} competent</span>
+                        {g.room_id && <button className="btn btn-secondary btn-sm" onClick={() => setAssessRoom(g.room_id)}>Assess room</button>}
+                      </span>
+                    </td></tr>
+                    {g.rows.map(c => (
                       <tr key={c.id}>
                         <td style={{ cursor: 'pointer' }} onClick={() => navigate(`/training-hub/competency/${c.id}`)} title="Open competency"><div className="strong" style={{ color: 'var(--cyan)' }}>{c.skill_name}</div><div className="muted small">{c.required ? 'Required' : c.unrequired_reason ? `Not required: ${c.unrequired_reason}` : 'Optional'}</div></td>
                         <td><StatusPill status={c.level} label={LEVELS[c.level]?.label} /></td>
@@ -115,6 +132,8 @@ export default function TraineeProfile() {
                           )}
                         </td>
                       </tr>
+                    ))}
+                    </React.Fragment>
                     ))}
                   </tbody>
                 </table>
@@ -161,6 +180,7 @@ export default function TraineeProfile() {
       </div>
 
       {assess && <AssessmentModal competency={assess} onClose={() => setAssess(null)} />}
+      {assessRoom && <AssessRoomModal staffId={d.staff.id} roomId={assessRoom === 'pick' ? null : assessRoom} onClose={() => setAssessRoom(null)} />}
       {assign && <AssignAssessmentModal presetStaffId={d.staff.id} onClose={() => setAssign(false)} />}
       {action && <CompetencyActionModal competency={action.c} action={action.a} onClose={() => setAction(null)} />}
       {trained && <AlreadyTrainedModal presetStaffIds={[d.staff.id]} onClose={() => setTrained(false)} />}

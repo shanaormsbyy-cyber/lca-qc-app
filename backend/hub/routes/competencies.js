@@ -9,6 +9,7 @@ const LEVEL_PROGRESS = { introduced: 33, practicing: 66, competent: 100 };
 
 const LIST_SQL = `
   SELECT c.*, s.name AS staff_name, k.name AS skill_name, k.icon AS skill_icon, k.sort_order AS skill_sort,
+         k.room_id, r.name AS room_name, r.sort_order AS room_sort,
          (SELECT MAX(a.date) FROM assessments a WHERE a.competency_id = c.id) AS last_assessed,
          EXISTS (SELECT 1 FROM plan_modules pm JOIN plans p ON p.id = pm.plan_id
                  WHERE p.staff_id = c.staff_id AND p.is_template = 0 AND p.status IN ('draft', 'active')
@@ -16,7 +17,31 @@ const LIST_SQL = `
   FROM competencies c
   JOIN staff s ON s.id = c.staff_id
   JOIN skills k ON k.id = c.skill_id
+  LEFT JOIN competency_rooms r ON r.id = k.room_id
   WHERE s.archived = 0`;
+
+// Rooms first (in their order; skills with no room last), then skills in their order.
+const ROOM_ORDER = 'CASE WHEN r.id IS NULL THEN 1 ELSE 0 END, r.sort_order, k.sort_order';
+
+// Add a competency's skill to the trainee's open training plan (its default modules, or one practice module).
+// Returns { plan_id, added } — added = 0 when everything was already in the plan.
+function addCompetencyToPlan(db, c, managerId) {
+  const skill = db.prepare('SELECT name FROM skills WHERE id = ?').get(c.skill_id);
+  const { ensurePlanFor } = require('./foundations');
+  const planId = ensurePlanFor(db, c.staff_id, managerId);
+  const defaults = db.prepare('SELECT title, notes FROM skill_default_modules WHERE skill_id = ? ORDER BY sort_order, id').all(c.skill_id);
+  const wanted = defaults.length ? defaults : [{ title: `${skill ? skill.name : 'Skill'} — practice`, notes: null }];
+  const exists = db.prepare('SELECT 1 FROM plan_modules WHERE plan_id = ? AND title = ?');
+  const fresh = wanted.filter(m => !exists.get(planId, m.title));
+  if (fresh.length) {
+    db.tx(() => {
+      let order = db.prepare('SELECT COALESCE(MAX(sort_order), -1) m FROM plan_modules WHERE plan_id = ?').get(planId).m;
+      const ins = db.prepare('INSERT INTO plan_modules (plan_id, title, notes, skill_id, sort_order) VALUES (?, ?, ?, ?, ?)');
+      for (const m of fresh) ins.run(planId, m.title, m.notes || null, c.skill_id, ++order);
+    });
+  }
+  return { plan_id: planId, added: fresh.length };
+}
 
 function withStatus(rows, t) {
   return rows.map(r => ({ ...r, status: competencyStatus(r, t) }));
@@ -42,7 +67,7 @@ module.exports = (db, { uploadsDir }) => {
     let sql = LIST_SQL;
     if (req.query.staff_id) { sql += ' AND c.staff_id = ?'; params.push(Number(req.query.staff_id)); }
     if (req.query.skill_id) { sql += ' AND c.skill_id = ?'; params.push(Number(req.query.skill_id)); }
-    sql += ' ORDER BY k.sort_order, s.name';
+    sql += ` ORDER BY ${ROOM_ORDER}, s.name`;
     res.json(withStatus(db.prepare(sql).all(...params), today()));
   });
 
@@ -117,22 +142,52 @@ module.exports = (db, { uploadsDir }) => {
 
   // Add this skill's default modules (or one generic module) to the trainee's open training plan.
   router.post('/:id/add-to-plan', (req, res) => {
-    const c = db.prepare('SELECT c.*, k.name AS skill_name FROM competencies c JOIN skills k ON k.id = c.skill_id WHERE c.id = ?').get(Number(req.params.id));
+    const c = db.prepare('SELECT * FROM competencies WHERE id = ?').get(Number(req.params.id));
     if (!c) return res.status(404).json({ error: 'Not found' });
-    const { ensurePlanFor } = require('./foundations');
-    const plan = { id: ensurePlanFor(db, c.staff_id, req.manager.id) };
-    const defaults = db.prepare('SELECT title, notes FROM skill_default_modules WHERE skill_id = ? ORDER BY sort_order, id').all(c.skill_id);
-    const wanted = defaults.length ? defaults : [{ title: `${c.skill_name} — practice`, notes: null }];
-    const exists = db.prepare('SELECT 1 FROM plan_modules WHERE plan_id = ? AND title = ?');
-    const fresh = wanted.filter(m => !exists.get(plan.id, m.title));
-    if (!fresh.length) return res.status(409).json({ error: 'Already in their training plan' });
+    const out = addCompetencyToPlan(db, c, req.manager.id);
+    if (!out.added) return res.status(409).json({ error: 'Already in their training plan' });
+    emit();
+    res.json({ ok: true, ...out });
+  });
+
+  // Assess a whole room for one trainee: a level for each skill in the room; skills not yet
+  // competent can be added to their training plan in the same step.
+  // body: { staff_id, room_id, date?, notes?, results: [{ skill_id, level, add_to_plan }] }
+  router.post('/assess-room', (req, res) => {
+    const b = req.body || {};
+    const staffId = Number(b.staff_id);
+    const roomId = Number(b.room_id);
+    if (!db.prepare('SELECT id FROM staff WHERE id = ?').get(staffId)) return res.status(404).json({ error: 'Trainee not found' });
+    if (!db.prepare('SELECT id FROM competency_rooms WHERE id = ?').get(roomId)) return res.status(404).json({ error: 'Room not found' });
+    const results = Array.isArray(b.results) ? b.results : [];
+    const inRoom = db.prepare('SELECT * FROM skills WHERE id = ? AND room_id = ?');
+    for (const r of results) {
+      if (!inRoom.get(Number(r.skill_id), roomId)) return res.status(400).json({ error: 'A skill is not in this room' });
+      if (r.level && !['introduced', 'practicing', 'competent'].includes(r.level)) return res.status(400).json({ error: 'Level must be introduced, practicing or competent' });
+    }
+    const date = b.date || today();
+    let assessed = 0;
+    let planId = null;
+    let addedToPlan = 0;
     db.tx(() => {
-      let order = db.prepare('SELECT COALESCE(MAX(sort_order), -1) m FROM plan_modules WHERE plan_id = ?').get(plan.id).m;
-      const ins = db.prepare('INSERT INTO plan_modules (plan_id, title, notes, skill_id, sort_order) VALUES (?, ?, ?, ?, ?)');
-      for (const m of fresh) ins.run(plan.id, m.title, m.notes || null, c.skill_id, ++order);
+      for (const r of results) {
+        if (!r.level) continue; // skipped skill
+        const skill = inRoom.get(Number(r.skill_id), roomId);
+        const cid = ensureCompetency(db, staffId, skill.id, { required: skill.required });
+        db.prepare(`INSERT INTO assessments (competency_id, manager_id, date, level, notes) VALUES (?, ?, ?, ?, ?)`)
+          .run(cid, req.manager.id, date, r.level, b.notes || null);
+        db.prepare('UPDATE competencies SET level = ?, progress = ?, reassess_flag = 0, reassess_reason = NULL WHERE id = ?')
+          .run(r.level, LEVEL_PROGRESS[r.level], cid);
+        assessed++;
+        if (r.add_to_plan && r.level !== 'competent') {
+          const out = addCompetencyToPlan(db, { id: cid, staff_id: staffId, skill_id: skill.id }, req.manager.id);
+          planId = out.plan_id;
+          addedToPlan += out.added ? 1 : 0;
+        }
+      }
     });
     emit();
-    res.json({ ok: true, plan_id: plan.id, added: fresh.length });
+    res.json({ ok: true, assessed, added_to_plan: addedToPlan, plan_id: planId });
   });
 
   router.post('/:id/reassess', (req, res) => {

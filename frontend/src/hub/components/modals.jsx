@@ -411,6 +411,130 @@ export function StartShadowModal({ onClose, presetStaffId }) {
   );
 }
 
+// ── Assess a whole room (every skill in it) for one trainee ─────────────────
+const ROOM_LEVELS = [['introduced', 'Introduced'], ['practicing', 'Practising'], ['competent', 'Competent']];
+
+export function AssessRoomModal({ staffId: presetStaff, roomId: presetRoom, onClose }) {
+  const staff = useList('/people/staff');
+  const rooms = useList('/skills/rooms');
+  const skills = useList('/skills');
+  const [staffId, setStaffId] = useState(presetStaff ? String(presetStaff) : '');
+  const [roomId, setRoomId] = useState(presetRoom ? String(presetRoom) : '');
+  const [comps, setComps] = useState([]);
+  const [results, setResults] = useState({}); // skill_id -> { level, add_to_plan }
+  const [date, setDate] = useState(todayStr());
+  const [notes, setNotes] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [done, setDone] = useState(null);
+
+  useEffect(() => {
+    setComps([]); setResults({});
+    if (staffId) api.get('/competencies', { params: { staff_id: staffId } }).then(r => setComps(r.data)).catch(() => {});
+  }, [staffId]);
+
+  const roomSkills = skills.filter(s => String(s.room_id) === String(roomId));
+  const compFor = id => comps.find(c => c.skill_id === id);
+  const person = staff.find(s => String(s.id) === String(staffId));
+  const room = rooms.find(r => String(r.id) === String(roomId));
+  const setLevel = (skillId, level) => setResults(r => ({
+    ...r, [skillId]: { level, add_to_plan: r[skillId] && r[skillId].level ? r[skillId].add_to_plan : level !== 'competent' },
+  }));
+  const setPlan = (skillId, v) => setResults(r => ({ ...r, [skillId]: { ...r[skillId], add_to_plan: v } }));
+  const chosen = Object.values(results).filter(x => x.level).length;
+
+  const save = async () => {
+    setBusy(true); setError('');
+    try {
+      const body = {
+        staff_id: Number(staffId), room_id: Number(roomId), date, notes,
+        results: roomSkills.filter(s => results[s.id] && results[s.id].level)
+          .map(s => ({ skill_id: s.id, level: results[s.id].level, add_to_plan: results[s.id].level !== 'competent' && !!results[s.id].add_to_plan })),
+      };
+      const r = await api.post('/competencies/assess-room', body);
+      setDone(r.data);
+    } catch (e) { setError(errMsg(e)); } finally { setBusy(false); }
+  };
+
+  if (done) {
+    return (
+      <Modal title="Room assessed" onClose={() => onClose(true)} footer={<button className="btn btn-primary" onClick={() => onClose(true)}>Done</button>}>
+        <p><b>{done.assessed}</b> skill{done.assessed === 1 ? '' : 's'} in {room ? room.name : 'the room'} assessed for {person ? person.name : 'the trainee'}.</p>
+        {done.added_to_plan > 0
+          ? <p className="mt-4">{done.added_to_plan} skill{done.added_to_plan === 1 ? '' : 's'} added to their training plan.</p>
+          : <p className="muted small mt-4">Nothing new was added to their training plan.</p>}
+      </Modal>
+    );
+  }
+
+  return (
+    <Modal wide title={room && person ? `Assess ${room.name} — ${person.name}` : 'Assess a room'} onClose={() => onClose(false)} footer={<>
+      <button className="btn btn-ghost" onClick={() => onClose(false)}>Cancel</button>
+      <button className="btn btn-primary" disabled={!staffId || !roomId || !chosen || busy} onClick={save}>{busy ? 'Saving…' : `Save ${chosen || ''} result${chosen === 1 ? '' : 's'}`}</button>
+    </>}>
+      {(!presetStaff || !presetRoom) && (
+        <div className="form-row">
+          {!presetStaff && (
+            <Field label="Trainee">
+              <select className="form-select" value={staffId} onChange={e => setStaffId(e.target.value)}>
+                <option value="">Choose…</option>
+                {staff.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+            </Field>
+          )}
+          {!presetRoom && (
+            <Field label="Room">
+              <select className="form-select" value={roomId} onChange={e => { setRoomId(e.target.value); setResults({}); }}>
+                <option value="">Choose…</option>
+                {rooms.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+              </select>
+            </Field>
+          )}
+        </div>
+      )}
+      {staffId && roomId && (
+        <>
+          {roomSkills.length === 0 ? <p className="muted">This room has no skills yet — add them in Competencies → Manage Skills.</p> : (
+            <>
+              <p className="muted small mb-4">Pick a result for each skill you assessed (leave any you didn't). Skills not yet competent can go straight into their training plan.</p>
+              {roomSkills.map(s => {
+                const c = compFor(s.id);
+                const r = results[s.id] || {};
+                return (
+                  <div key={s.id} className="group-box" style={{ padding: 12 }}>
+                    <div className="row-gap" style={{ flexWrap: 'wrap' }}>
+                      <Icon name={s.icon} size={18} style={{ color: 'var(--cyan)' }} />
+                      <div className="grow" style={{ minWidth: 160 }}>
+                        <div className="strong">{s.name}</div>
+                        <div className="muted small">Now: {c ? <StatusPill status={c.level} /> : 'not assessed yet'}</div>
+                      </div>
+                      <div className="seg">
+                        {ROOM_LEVELS.map(([v, l]) => (
+                          <button key={v} type="button" className={r.level === v ? 'active' : ''} onClick={() => setLevel(s.id, r.level === v ? '' : v)}>{l}</button>
+                        ))}
+                      </div>
+                    </div>
+                    {r.level && r.level !== 'competent' && (
+                      c && c.in_plan
+                        ? <div className="small muted mt-4" style={{ paddingLeft: 26 }}>Already in their training plan ✓</div>
+                        : <label className="check-row mt-4" style={{ paddingLeft: 26 }}><input type="checkbox" checked={!!r.add_to_plan} onChange={e => setPlan(s.id, e.target.checked)} /><span className="small">Add to training plan</span></label>
+                    )}
+                  </div>
+                );
+              })}
+              <div className="form-row mt-16">
+                <Field label="Date"><input type="date" className="form-input" value={date} onChange={e => setDate(e.target.value)} /></Field>
+              </div>
+              <Field label="Notes (optional)"><textarea className="form-textarea" value={notes} onChange={e => setNotes(e.target.value)} placeholder="What went well, what to work on" /></Field>
+            </>
+          )}
+        </>
+      )}
+      {error && <div className="form-error">{error}</div>}
+    </Modal>
+  );
+}
+
 // Add a competency's skill modules to the trainee's open training plan; tells the trainer if it can't.
 export async function addCompetencyToPlan(c) {
   try {

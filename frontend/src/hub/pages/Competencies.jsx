@@ -5,7 +5,7 @@ import api from '../api';
 import useLoad from '../hooks/useLoad';
 import { PageTitle, StatTile, Panel, StatusPill, Avatar, EmptyState, Loading, Icon } from '../components/ui';
 import { LEVELS } from '../lib/format';
-import { AssessmentModal, AssignAssessmentModal, CompetencyActionModal, addCompetencyToPlan } from '../components/modals';
+import { AssessmentModal, AssignAssessmentModal, CompetencyActionModal, AssessRoomModal, addCompetencyToPlan } from '../components/modals';
 import { fmtDate, fmtDayMonth, todayStr, addDays } from '../lib/format';
 
 export default function Competencies() {
@@ -15,7 +15,8 @@ export default function Competencies() {
   const [stats] = useLoad(() => api.get('/overview/competencies').then(r => r.data));
   const [staffFilter, setStaffFilter] = useState('');
   const [skillFilter, setSkillFilter] = useState(params.get('skill_id') || '');
-  const [groupBy, setGroupBy] = useState('skill');
+  const [groupBy, setGroupBy] = useState('room');
+  const [assessRoom, setAssessRoom] = useState(false);
   const [assess, setAssess] = useState(params.get('assess') ? 'pick' : null);
   const [assign, setAssign] = useState(false);
   const [action, setAction] = useState(null);
@@ -35,7 +36,7 @@ export default function Competencies() {
 
   const groups = [];
   for (const r of filtered) {
-    const key = groupBy === 'skill' ? r.skill_name : r.staff_name;
+    const key = groupBy === 'room' ? (r.room_name || 'Other') : r.staff_name;
     let g = groups.find(x => x.key === key);
     if (!g) { g = { key, rows: [] }; groups.push(g); }
     g.rows.push(r);
@@ -49,7 +50,7 @@ export default function Competencies() {
 
   const row = (r) => (
     <tr key={r.id} id={`comp-${r.id}`} className={`clickable${r.id === focus ? ' focus' : ''}`} onClick={() => navigate(`/training-hub/competency/${r.id}`)} title="Open competency">
-      {groupBy !== 'skill' && <td><span className="person"><Icon name={r.skill_icon} size={18} className="muted" /><span className="strong">{r.skill_name}</span></span></td>}
+      <td><span className="person"><Icon name={r.skill_icon} size={18} className="muted" /><span><span className="strong">{r.skill_name}</span>{groupBy === 'trainee' && <span className="muted small" style={{ display: 'block' }}>{r.room_name || 'Other'}</span>}</span></span></td>
       {groupBy !== 'trainee' && <td><span className="person clickable" style={{ cursor: 'pointer' }} onClick={e => { e.stopPropagation(); navigate(`/training-hub/trainees/${r.staff_id}`); }}><Avatar name={r.staff_name} size={28} />{r.staff_name}</span></td>}
       <td><StatusPill status={r.level} label={LEVELS[r.level]?.label} /></td>
       <td><StatusPill status={r.status} /></td>
@@ -83,7 +84,7 @@ export default function Competencies() {
           <option value="">All Skills</option>
           {skillOpts.map(([id, n]) => <option key={id} value={id}>{n}</option>)}
         </select>
-        <button className="btn btn-ghost" onClick={() => navigate('/training-hub/competencies/skills')}><Settings2 size={16} /> Manage Skills</button>
+        <button className="btn btn-ghost" onClick={() => navigate('/training-hub/competencies/skills')}><Settings2 size={16} /> Manage Rooms & Skills</button>
       </PageTitle>
 
       <div className="tiles">
@@ -93,12 +94,12 @@ export default function Competencies() {
         <StatTile icon="calendar-x" value={stats.overdue} label="Overdue" sub="Assessment past due date" tone="red" />
       </div>
 
-      <div className="two-col">
+      <div className="two-col side-narrow">
         <Panel title="Competency Matrix" icon="table" right={
           <div className="row-gap">
             <span className="muted small">Group by:</span>
             <div className="seg">
-              <button className={groupBy === 'skill' ? 'active' : ''} onClick={() => setGroupBy('skill')}>Skill</button>
+              <button className={groupBy === 'room' ? 'active' : ''} onClick={() => setGroupBy('room')}>Room</button>
               <button className={groupBy === 'trainee' ? 'active' : ''} onClick={() => setGroupBy('trainee')}>Trainee</button>
             </div>
             <button className="btn btn-secondary btn-sm" onClick={() => setAssign(true)}>+ Assign Assessment</button>
@@ -106,11 +107,11 @@ export default function Competencies() {
           {filtered.length === 0 ? <EmptyState icon="award" text={rows.length ? 'No matches for these filters.' : 'No competencies yet. They appear when you set up a new hire or assign an assessment.'} /> : (
             <div className="table-scroll" style={{ minHeight: menu ? 220 : undefined }}>
               <table className="hub-table">
-                <thead><tr>{groupBy !== 'skill' && <th>Cleaning skill</th>}{groupBy !== 'trainee' && <th>Trainee</th>}<th>Level</th><th>Status</th><th>Due date</th><th>Actions</th></tr></thead>
+                <thead><tr><th>Cleaning skill</th>{groupBy !== 'trainee' && <th>Trainee</th>}<th>Level</th><th>Status</th><th>Due date</th><th>Actions</th></tr></thead>
                 <tbody>
                   {groups.map(g => (
                     <React.Fragment key={g.key}>
-                      <tr className="group-row"><td colSpan={5}>{g.key} · {g.rows.length}</td></tr>
+                      <tr className="group-row"><td colSpan={groupBy === 'trainee' ? 5 : 6}>{g.key} · {g.rows.length}</td></tr>
                       {g.rows.map(row)}
                     </React.Fragment>
                   ))}
@@ -129,12 +130,14 @@ export default function Competencies() {
               <span className={`pill ${r.due_date < t ? 'pill-red' : 'pill-grey'}`}>{r.due_date < t ? 'Overdue' : `Due ${fmtDayMonth(r.due_date)}`}</span>
             </div>
           ))}
-          <button className="btn btn-primary w-full mt-16" onClick={() => setAssess('pick')}><Play size={16} /> Run Assessment</button>
+          <button className="btn btn-primary w-full mt-16" onClick={() => setAssessRoom(true)}><Play size={16} /> Assess a room</button>
+          <button className="btn btn-secondary w-full mt-4" onClick={() => setAssess('pick')}>Assess one skill</button>
         </Panel>
       </div>
 
       {assess && <AssessmentModal competency={assess === 'pick' ? null : assess} onClose={closeAssess} />}
       {assign && <AssignAssessmentModal onClose={() => setAssign(false)} />}
+      {assessRoom && <AssessRoomModal onClose={() => setAssessRoom(false)} />}
       {action && <CompetencyActionModal competency={action.c} action={action.a} onClose={() => setAction(null)} />}
     </div>
   );
