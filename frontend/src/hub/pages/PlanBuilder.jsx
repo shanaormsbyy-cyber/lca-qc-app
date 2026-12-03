@@ -192,9 +192,9 @@ export default function PlanBuilder() {
                 </div>
               ))}
               <div className="form-group mt-16"><label className="form-label">Add from a skill</label>
-                <select className="form-select" value="" onChange={e => { const s = skills.find(x => x.id === Number(e.target.value)); if (s) { const mods = s.default_modules.length ? s.default_modules : [{ title: `${s.name} — practice` }]; mods.forEach(m => addModule({ ...m, skill_id: s.id })); } }}>
+                <select className="form-select" value="" onChange={e => { const s = skills.find(x => x.id === Number(e.target.value)); if (s) addModule({ title: s.room_name ? `${s.room_name} — ${s.name}` : s.name, skill_id: s.id }); }}>
                   <option value="">Choose a skill…</option>
-                  {skills.filter(s => !s.archived).map(s => <option key={s.id} value={s.id}>{s.name} ({s.default_modules.length || 1} modules)</option>)}
+                  {skills.filter(s => !s.archived).map(s => <option key={s.id} value={s.id}>{s.room_name ? `${s.room_name} — ${s.name}` : s.name}</option>)}
                 </select></div>
               <div className="row-gap"><input className="form-input grow" placeholder="Custom module" value={custom} onChange={e => setCustom(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && custom.trim()) { addModule({ title: custom.trim() }); setCustom(''); } }} />
                 <button className="btn btn-secondary btn-sm" disabled={!custom.trim()} onClick={() => { addModule({ title: custom.trim() }); setCustom(''); }}><Plus size={14} /> Add</button></div>

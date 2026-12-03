@@ -81,7 +81,7 @@ export default function CompetencyDetail() {
             })}
           </Panel>
           <Panel title="How it's taught" icon="lightbulb" right={<Link className="panel-link" to="/training-hub/foundations">Edit prompts</Link>}>
-            {c.foundation_prompts.length === 0 && c.default_modules.length === 0 && <EmptyState icon="lightbulb" text="No teaching content for this skill yet." />}
+            {c.foundation_prompts.length === 0 && <EmptyState icon="lightbulb" text="No teaching content for this skill yet." />}
             {c.foundation_prompts.length > 0 && <>
               <div className="strong small mb-4">Foundations prompts</div>
               {c.foundation_prompts.map((p, i) => (
@@ -90,10 +90,6 @@ export default function CompetencyDetail() {
                   <div className="grow"><div className="check-item-title">{p.text}</div>{p.details && <div className="check-item-details">{p.details}</div>}</div>
                 </div>
               ))}
-            </>}
-            {c.default_modules.length > 0 && <>
-              <div className="strong small mt-16 mb-4">Training plan modules</div>
-              {c.default_modules.map(m => <div key={m.id} className="small" style={{ padding: '4px 0' }}><Icon name="list-checks" size={14} /> {m.title}</div>)}
             </>}
           </Panel>
         </div>

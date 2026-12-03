@@ -1,7 +1,7 @@
 const express = require('express');
 const { emit } = require('../emitter');
 const { today } = require('../lib/dates');
-const { LEVELS, competencyStatus, ensureCompetency } = require('../lib/competency');
+const { LEVELS, competencyStatus, ensureCompetency, planStepTitle } = require('../lib/competency');
 const { makeUpload, handleUpload, cleanupFiles, uploadedFiles } = require('../middleware/upload');
 
 // Assessments are recorded by level only; progress (used for sorting suggestions) follows the level.
@@ -23,14 +23,12 @@ const LIST_SQL = `
 // Rooms first (in their order; skills with no room last), then skills in their order.
 const ROOM_ORDER = 'CASE WHEN r.id IS NULL THEN 1 ELSE 0 END, r.sort_order, k.sort_order';
 
-// Add a competency's skill to the trainee's open training plan (its default modules, or one practice module).
-// Returns { plan_id, added } — added = 0 when everything was already in the plan.
+// Add a competency's skill to the trainee's open training plan as one step ("Room — Skill").
+// Returns { plan_id, added } — added = 0 when it was already in the plan.
 function addCompetencyToPlan(db, c, managerId) {
-  const skill = db.prepare('SELECT name FROM skills WHERE id = ?').get(c.skill_id);
   const { ensurePlanFor } = require('./foundations');
   const planId = ensurePlanFor(db, c.staff_id, managerId);
-  const defaults = db.prepare('SELECT title, notes FROM skill_default_modules WHERE skill_id = ? ORDER BY sort_order, id').all(c.skill_id);
-  const wanted = defaults.length ? defaults : [{ title: `${skill ? skill.name : 'Skill'} — practice`, notes: null }];
+  const wanted = [{ title: planStepTitle(db, c.skill_id), notes: null }];
   const exists = db.prepare('SELECT 1 FROM plan_modules WHERE plan_id = ? AND title = ?');
   const fresh = wanted.filter(m => !exists.get(planId, m.title));
   if (fresh.length) {

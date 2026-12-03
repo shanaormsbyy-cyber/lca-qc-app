@@ -1,4 +1,4 @@
-const { competencyStatus } = require('./competency');
+const { competencyStatus, planStepTitle } = require('./competency');
 
 // The trainee's competency picture plus suggested modules for every skill
 // that is not yet competent (incl. flagged for reassessment), weakest first.
@@ -17,13 +17,11 @@ function planSuggestions(db, staffId, today) {
 
   const weak = comps.filter(c => c.status !== 'competent')
     .sort((a, b) => (a.progress - b.progress) || (a.skill_sort - b.skill_sort));
-  const mods = db.prepare('SELECT title, notes FROM skill_default_modules WHERE skill_id = ? ORDER BY sort_order, id');
-  const suggestions = [];
-  for (const c of weak) {
-    for (const m of mods.all(c.skill_id)) {
-      suggestions.push({ skill_id: c.skill_id, skill_name: c.skill_name, progress: c.progress, status: c.status, title: m.title, notes: m.notes });
-    }
-  }
+  // One plan step per skill that isn't competent yet.
+  const suggestions = weak.map(c => ({
+    skill_id: c.skill_id, skill_name: c.skill_name, progress: c.progress, status: c.status,
+    title: planStepTitle(db, c.skill_id), notes: null,
+  }));
   return { competencies, suggestions };
 }
 

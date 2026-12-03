@@ -30,14 +30,13 @@ function SkillEditor({ skill, rooms, onDone }) {
   const [form, setForm] = useState({
     name: skill.name, icon: skill.icon || 'badge-check', room_id: skill.room_id || '', required: !!skill.required,
     criteria: skill.criteria.map(c => ({ title: c.text })),
-    default_modules: skill.default_modules.map(m => ({ title: m.title, notes: m.notes || '' })),
   });
   const [error, setError] = useState('');
   const save = async () => {
     try {
       await api.put(`/skills/${skill.id}`, {
         name: form.name, icon: form.icon, room_id: form.room_id ? Number(form.room_id) : null, required: form.required ? 1 : 0, archived: skill.archived,
-        criteria: form.criteria.map(c => c.title), default_modules: form.default_modules,
+        criteria: form.criteria.map(c => c.title),
       });
       onDone();
     } catch (e) { setError(errMsg(e)); }
@@ -62,12 +61,8 @@ function SkillEditor({ skill, rooms, onDone }) {
         </div>
       </div>
       <label className="check-row mb-4"><input type="checkbox" checked={form.required} onChange={e => setForm({ ...form, required: e.target.checked })} /><span><b>Required for sign-off</b> — every new hire gets this skill</span></label>
-      <div className="two-col-even">
-        <div className="form-group"><label className="form-label">Assessment criteria</label>
-          <ListEditor items={form.criteria} onChange={v => setForm({ ...form, criteria: v })} placeholder="e.g. No streaks on glass" /></div>
-        <div className="form-group"><label className="form-label">Default plan modules</label>
-          <ListEditor withNotes items={form.default_modules} onChange={v => setForm({ ...form, default_modules: v })} placeholder="e.g. Toilet cleaning — guided practice" /></div>
-      </div>
+      <div className="form-group"><label className="form-label">Assessment criteria</label>
+        <ListEditor items={form.criteria} onChange={v => setForm({ ...form, criteria: v })} placeholder="e.g. No streaks on glass" /></div>
       {error && <div className="form-error">{error}</div>}
       <div className="row-gap"><button className="btn btn-primary btn-sm" onClick={save}>Save skill</button><button className="btn btn-ghost btn-sm" onClick={onDone}>Cancel</button></div>
     </div>
@@ -151,7 +146,7 @@ export default function ManageSkills() {
       <div className="group-head" onClick={() => setOpen(open === s.id ? null : s.id)}>
         {open === s.id ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
         <Icon name={s.icon} size={20} style={{ color: 'var(--cyan)' }} />
-        <div className="grow"><div className="strong">{s.name}</div><div className="muted small">{s.criteria.length} criteria · {s.default_modules.length} default modules{s.archived && s.room_name ? ` · ${s.room_name}` : ''}</div></div>
+        <div className="grow"><div className="strong">{s.name}</div><div className="muted small">{s.criteria.length} assessment criteria{s.archived && s.room_name ? ` · ${s.room_name}` : ''}</div></div>
         <div className="row-gap" onClick={e => e.stopPropagation()}>
           {!s.archived && (
             <label className="check-row" style={{ padding: 0 }}><input type="checkbox" checked={!!s.required} onChange={() => toggleRequired(s)} /><span className="small">Required</span></label>
@@ -170,7 +165,7 @@ export default function ManageSkills() {
 
   return (
     <div>
-      <PageTitle title="Manage Rooms & Skills" sub="Group skills by room (e.g. Bathroom → Toilet cleaning, Shower cleaning). Each skill has its own assessment criteria and default plan modules.">
+      <PageTitle title="Manage Rooms & Skills" sub="Group skills by room (e.g. Bathroom → Toilet cleaning, Shower cleaning). Adding a skill to a training plan adds one step for it.">
         <button className="btn btn-ghost" onClick={() => navigate('/training-hub/competencies')}>← Back to Competencies</button>
       </PageTitle>
       <div className="notice notice-cyan mb-4"><Icon name="info" /><div>Changes apply to new trainees only. Trainers can still add or remove skills for an individual trainee from their profile.</div></div>

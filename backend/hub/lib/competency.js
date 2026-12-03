@@ -16,4 +16,11 @@ function ensureCompetency(db, staffId, skillId, { required = 0, due_date = null 
     .run(staffId, skillId, required ? 1 : 0, due_date).lastInsertRowid);
 }
 
-module.exports = { LEVELS, competencyStatus, ensureCompetency };
+// The one training-plan step for a skill: "Room — Skill" (or just the skill when it has no room).
+function planStepTitle(db, skillId) {
+  const k = db.prepare('SELECT k.name, r.name AS room FROM skills k LEFT JOIN competency_rooms r ON r.id = k.room_id WHERE k.id = ?').get(skillId);
+  if (!k) return 'Skill practice';
+  return k.room ? `${k.room} — ${k.name}` : k.name;
+}
+
+module.exports = { LEVELS, competencyStatus, ensureCompetency, planStepTitle };
