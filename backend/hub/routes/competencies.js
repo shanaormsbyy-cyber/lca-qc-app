@@ -150,6 +150,16 @@ module.exports = (db, { uploadsDir }) => {
 
   // Add specific assessment criteria the trainee missed to their training plan, one step each
   // ("Skill — criterion"), so the plan focuses on just those points. body: { criteria: [text] }
+  // Criteria of this skill already sitting (not yet completed) in one of the trainee's open plans.
+  router.get('/:id/criteria-in-plan', (req, res) => {
+    const c = db.prepare('SELECT c.*, k.name AS skill_name FROM competencies c JOIN skills k ON k.id = c.skill_id WHERE c.id = ?').get(Number(req.params.id));
+    if (!c) return res.status(404).json({ error: 'Not found' });
+    const prefix = `${c.skill_name} — `;
+    const rows = db.prepare(`SELECT m.title FROM plan_modules m JOIN plans p ON p.id = m.plan_id
+      WHERE p.staff_id = ? AND p.is_template = 0 AND p.status IN ('draft', 'active') AND m.completed = 0 AND m.skill_id = ?`).all(c.staff_id, c.skill_id);
+    res.json(rows.filter(r => r.title.startsWith(prefix)).map(r => r.title.slice(prefix.length)));
+  });
+
   router.post('/:id/add-criteria-to-plan', (req, res) => {
     const c = db.prepare('SELECT c.*, k.name AS skill_name FROM competencies c JOIN skills k ON k.id = c.skill_id WHERE c.id = ?').get(Number(req.params.id));
     if (!c) return res.status(404).json({ error: 'Not found' });
