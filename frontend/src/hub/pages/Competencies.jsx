@@ -94,7 +94,7 @@ export default function Competencies() {
         <StatTile icon="calendar-x" value={stats.overdue} label="Overdue" sub="Assessment past due date" tone="red" />
       </div>
 
-      <div className="two-col side-narrow">
+      <div className="stack">
         <Panel title="Competency Matrix" icon="table" right={
           <div className="row-gap">
             <span className="muted small">Group by:</span>
@@ -130,8 +130,10 @@ export default function Competencies() {
               <span className={`pill ${r.due_date < t ? 'pill-red' : 'pill-grey'}`}>{r.due_date < t ? 'Overdue' : `Due ${fmtDayMonth(r.due_date)}`}</span>
             </div>
           ))}
-          <button className="btn btn-primary w-full mt-16" onClick={() => setAssessRoom(true)}><Play size={16} /> Assess a room</button>
-          <button className="btn btn-secondary w-full mt-4" onClick={() => setAssess('pick')}>Assess one skill</button>
+          <div className="row-gap mt-16">
+            <button className="btn btn-primary" onClick={() => setAssessRoom(true)}><Play size={16} /> Assess a room</button>
+            <button className="btn btn-secondary" onClick={() => setAssess('pick')}>Assess one skill</button>
+          </div>
         </Panel>
       </div>
 
