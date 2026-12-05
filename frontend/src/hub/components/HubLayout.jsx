@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { GraduationCap, Search, Home, Users, CalendarDays, Award, UserPlus, UsersRound, BookOpen, Lightbulb } from 'lucide-react';
-import api from '../api';
+import api, { SCOPE_KEY, getScope } from '../api';
 
 // Hub pages live under /training-hub inside the QC app; QC's Layout provides the sidebar.
 const TABS = [
@@ -57,7 +57,18 @@ function SearchBox() {
   );
 }
 
+function ScopeSwitch({ scope, onChange }) {
+  return (
+    <div className="seg hub-scope" title="Show everyone, or only trainees assigned to you">
+      <button className={scope === 'company' ? 'active' : ''} onClick={() => onChange('company')}>Company wide</button>
+      <button className={scope === 'mine' ? 'active' : ''} onClick={() => onChange('mine')}>My trainees only</button>
+    </div>
+  );
+}
+
 export default function HubLayout() {
+  const [scope, setScope] = useState(getScope());
+  const change = (v) => { try { localStorage.setItem(SCOPE_KEY, v); } catch (_) {} setScope(v); };
   return (
     <div className="page hub-page hub-root">
       <header className="hub-header">
@@ -68,7 +79,10 @@ export default function HubLayout() {
             <div className="hub-sub">Onboarding, training and competency development for new and existing cleaners.</div>
           </div>
         </div>
-        <SearchBox />
+        <div className="hub-header-right">
+          <ScopeSwitch scope={scope} onChange={change} />
+          <SearchBox />
+        </div>
       </header>
       <nav className="hub-tabs">
         {TABS.map(([to, label, IconCmp]) => (
@@ -77,7 +91,7 @@ export default function HubLayout() {
           </NavLink>
         ))}
       </nav>
-      <Outlet />
+      <Outlet key={scope} />
     </div>
   );
 }

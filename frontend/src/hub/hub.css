@@ -279,3 +279,7 @@
 .hub-root .module-date.form-input { padding: 6px 8px; font-size: 13px; }
 .hub-root .module-level button { font-size: 12px; padding: 5px 10px; }
 .hub-root .module-row .module-level { justify-self: start; }
+
+/* Company wide / My trainees only switch in the hub header */
+.hub-root .hub-header-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
+.hub-root .hub-scope button { white-space: nowrap; }

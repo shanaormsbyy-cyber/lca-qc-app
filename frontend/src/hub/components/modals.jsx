@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import api, { errMsg } from '../api';
 import { Modal, FileDrop, StatusPill, Icon } from './ui';
 import { todayStr, addDays, fmtDate, STAGES } from '../lib/format';
+import { useAuth } from '../../context/AuthContext';
 
 function useList(url) {
   const [rows, setRows] = useState([]);
@@ -21,7 +22,8 @@ export function NewHireSetupModal({ onClose, onDone }) {
   const managers = useList('/people/managers');
   const [onboarded, setOnboarded] = useState([]);
   const [mode, setMode] = useState('new');
-  const [form, setForm] = useState({ staff_id: '', name: '', role: 'Cleaner', start_date: todayStr(), trainer_id: '' });
+  const { manager } = useAuth();
+  const [form, setForm] = useState({ staff_id: '', name: '', role: 'Cleaner', start_date: todayStr(), trainer_id: manager?.id ? String(manager.id) : '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -71,7 +73,6 @@ export function NewHireSetupModal({ onClose, onDone }) {
         <Field label="Start date"><input type="date" className="form-input" value={form.start_date} onChange={e => set('start_date', e.target.value)} /></Field>
         <Field label="Trainer">
           <select className="form-select" value={form.trainer_id} onChange={e => set('trainer_id', e.target.value)}>
-            <option value="">Me</option>
             {managers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
           </select>
         </Field>
@@ -423,7 +424,8 @@ export function StartShadowModal({ onClose, presetStaffId }) {
   const inShadow = new Set(periods.map(p => p.staff_id));
   const staff = trainees.filter(t => !inShadow.has(t.staff_id) || t.staff_id === Number(presetStaffId)).map(t => ({ id: t.staff_id, name: t.name }));
   const managers = useList('/people/managers');
-  const [form, setForm] = useState({ staff_id: presetStaffId || '', mentor_id: '', shift_count: '5' });
+  const { manager } = useAuth();
+  const [form, setForm] = useState({ staff_id: presetStaffId || '', mentor_id: manager?.id ? String(manager.id) : '', shift_count: '5' });
   const [error, setError] = useState('');
   const save = async () => {
     try {
@@ -445,7 +447,6 @@ export function StartShadowModal({ onClose, presetStaffId }) {
       </Field>
       <Field label="Mentor">
         <select className="form-select" value={form.mentor_id} onChange={e => setForm({ ...form, mentor_id: e.target.value })}>
-          <option value="">Me</option>
           {managers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
         </select>
       </Field>

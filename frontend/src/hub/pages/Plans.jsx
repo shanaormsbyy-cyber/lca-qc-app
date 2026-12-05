@@ -5,6 +5,7 @@ import api, { errMsg } from '../api';
 import useLoad from '../hooks/useLoad';
 import { PageTitle, StatTile, Panel, ProgressBar, StatusPill, Avatar, EmptyState, Loading, Icon, TypeTag, Modal } from '../components/ui';
 import { fmtShort, fmtTime, fmtDate, PLAN_TYPES } from '../lib/format';
+import { useAuth } from '../../context/AuthContext';
 
 const TYPE_ICONS = { new_hire: 'graduation-cap', development: 'bed-double', pip: 'star', cross_training: 'users', reassessment: 'refresh-cw' };
 const FILTERS = [['all', 'All Plans'], ['active', 'In Training'], ['draft', 'Drafts'], ['completed', 'Completed'], ['archived', 'Archived']];
@@ -29,7 +30,8 @@ function BulkPlanModal({ onClose }) {
   const [templates] = useLoad(() => api.get('/plans/templates').then(r => r.data));
   const [staff] = useLoad(() => api.get('/people/staff').then(r => r.data));
   const [managers] = useLoad(() => api.get('/people/managers').then(r => r.data));
-  const [form, setForm] = useState({ template_id: '', staff_ids: [], trainer_id: '' });
+  const { manager } = useAuth();
+  const [form, setForm] = useState({ template_id: '', staff_ids: [], trainer_id: manager?.id ? String(manager.id) : '' });
   const [error, setError] = useState('');
   const [done, setDone] = useState(null);
   const toggle = (id) => setForm(f => ({ ...f, staff_ids: f.staff_ids.includes(id) ? f.staff_ids.filter(x => x !== id) : [...f.staff_ids, id] }));

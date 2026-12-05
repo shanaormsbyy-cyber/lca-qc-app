@@ -2,6 +2,7 @@ const express = require('express');
 const { emit } = require('../emitter');
 const { today, addDays } = require('../lib/dates');
 const { ensureCompetency } = require('../lib/competency');
+const { scopeIds, inScope } = require('../lib/scope');
 const { STAGES, onboardingProgress, onboardingDisplayStatus, onboardingParts, linkedShadowPeriod } = require('../lib/progress');
 const { createPlanFromTemplate } = require('./plans');
 
@@ -133,7 +134,8 @@ module.exports = (db) => {
     if (req.query.stage) { sql += ' AND o.stage = ?'; params.push(Number(req.query.stage)); }
     if (req.query.q) { sql += ' AND s.name LIKE ?'; params.push(`%${req.query.q}%`); }
     sql += ' ORDER BY o.start_date DESC, o.id DESC';
-    let rows = db.prepare(sql).all(...params).map(o => decorate(db, o, t));
+    const ids = scopeIds(db, req);
+    let rows = db.prepare(sql).all(...params).filter(o => inScope(ids, o.staff_id)).map(o => decorate(db, o, t));
     if (req.query.status) rows = rows.filter(r => r.status === req.query.status);
     res.json(rows);
   });

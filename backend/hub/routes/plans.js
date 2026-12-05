@@ -3,6 +3,7 @@ const { emit } = require('../emitter');
 const { today } = require('../lib/dates');
 const { recordUse, removeUses } = require('../lib/usage');
 const { planSuggestions, competencySnapshot } = require('../lib/suggestions');
+const { scopeIds, inScope } = require('../lib/scope');
 
 const TYPES = ['new_hire', 'development', 'pip', 'cross_training', 'reassessment'];
 
@@ -142,7 +143,8 @@ module.exports = (db) => {
 
   // ── Plans ──
   router.get('/', (req, res) => {
-    let rows = listPlans({ status: req.query.status, type: req.query.type });
+    const ids = scopeIds(db, req);
+    let rows = listPlans({ status: req.query.status, type: req.query.type }).filter(p => inScope(ids, p.staff_id));
     if (req.query.sort === 'next_session') {
       rows = rows.sort((a, b) => {
         const ka = a.next_session ? a.next_session.date + (a.next_session.time || '') : '9999';

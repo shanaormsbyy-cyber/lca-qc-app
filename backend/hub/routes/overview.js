@@ -5,6 +5,7 @@ const { trainerTasks } = require('../lib/tasks');
 const { competencyStatus } = require('../lib/competency');
 const { STAGES, onboardingProgress, onboardingDisplayStatus, onboardingParts, shadowStatus } = require('../lib/progress');
 const { caddyData } = require('./caddy');
+const { scopeIds, inScope } = require('../lib/scope');
 
 function decorateOnboarding(db, o, t) {
   if (!o) return null;
@@ -48,16 +49,16 @@ module.exports = (db) => {
     const t = today();
     const me = req.manager.id;
     res.json({
-      stats: overviewStats(db, t),
+      stats: overviewStats(db, t, scopeIds(db, req)),
       myTrainees: listTrainees(db, t).filter(x => x.trainer_id === me),
       tasks: trainerTasks(db, me, t),
       caddy: caddyData(db),
     });
   });
-  router.get('/competencies', (req, res) => res.json(competencyStats(db, today())));
-  router.get('/plans', (req, res) => res.json(planStats(db, today())));
-  router.get('/onboarding', (req, res) => res.json(onboardingStats(db, today())));
-  router.get('/shadow', (req, res) => res.json(shadowStats(db, today())));
+  router.get('/competencies', (req, res) => res.json(competencyStats(db, today(), scopeIds(db, req))));
+  router.get('/plans', (req, res) => res.json(planStats(db, today(), scopeIds(db, req))));
+  router.get('/onboarding', (req, res) => res.json(onboardingStats(db, today(), scopeIds(db, req))));
+  router.get('/shadow', (req, res) => res.json(shadowStats(db, today(), scopeIds(db, req))));
 
   return router;
 };
@@ -66,7 +67,10 @@ module.exports.listTrainees = listTrainees;
 module.exports.traineesRouter = (db) => {
   const router = express.Router();
 
-  router.get('/', (req, res) => res.json(listTrainees(db, today())));
+  router.get('/', (req, res) => {
+    const ids = scopeIds(db, req);
+    res.json(listTrainees(db, today()).filter(x => inScope(ids, x.staff_id)));
+  });
 
   router.get('/:staffId', (req, res) => {
     const t = today();

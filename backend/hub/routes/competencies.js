@@ -2,6 +2,7 @@ const express = require('express');
 const { emit } = require('../emitter');
 const { today } = require('../lib/dates');
 const { LEVELS, competencyStatus, ensureCompetency, planStepTitle } = require('../lib/competency');
+const { scopeIds, inScope } = require('../lib/scope');
 const { makeUpload, handleUpload, cleanupFiles, uploadedFiles } = require('../middleware/upload');
 
 // Assessments are recorded by level only; progress (used for sorting suggestions) follows the level.
@@ -66,7 +67,8 @@ module.exports = (db, { uploadsDir }) => {
     if (req.query.staff_id) { sql += ' AND c.staff_id = ?'; params.push(Number(req.query.staff_id)); }
     if (req.query.skill_id) { sql += ' AND c.skill_id = ?'; params.push(Number(req.query.skill_id)); }
     sql += ` ORDER BY ${ROOM_ORDER}, s.name`;
-    res.json(withStatus(db.prepare(sql).all(...params), today()));
+    const ids = scopeIds(db, req);
+    res.json(withStatus(db.prepare(sql).all(...params).filter(c => inScope(ids, c.staff_id)), today()));
   });
 
   // "Assign Assessment": create (or update) the trainee×skill record.

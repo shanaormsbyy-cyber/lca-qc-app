@@ -5,6 +5,7 @@ const { shadowStatus } = require('../lib/progress');
 const { recordUse, removeUses } = require('../lib/usage');
 const { makeUpload, handleUpload, uploadedFiles, cleanupFiles } = require('../middleware/upload');
 const { photosFor, saveAttachments } = require('./competencies');
+const { scopeIds, inScope } = require('../lib/scope');
 
 const validCount = (v) => Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 20;
 
@@ -41,7 +42,8 @@ module.exports = (db, { uploadsDir }) => {
     if (req.query.mentor_id) { sql += ' AND sp.mentor_id = ?'; params.push(Number(req.query.mentor_id)); }
     if (req.query.staff_id) { sql += ' AND sp.staff_id = ?'; params.push(Number(req.query.staff_id)); }
     sql += ' ORDER BY sp.created_at DESC, sp.id DESC';
-    let rows = db.prepare(sql).all(...params).map(p => summarise(db, p, t));
+    const ids = scopeIds(db, req);
+    let rows = db.prepare(sql).all(...params).filter(p => inScope(ids, p.staff_id)).map(p => summarise(db, p, t));
     if (req.query.status) rows = rows.filter(r => r.status === req.query.status);
     res.json(rows);
   });
