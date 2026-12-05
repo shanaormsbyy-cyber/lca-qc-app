@@ -14,7 +14,6 @@ import CompetencyDetail from './pages/CompetencyDetail';
 import Onboarding from './pages/Onboarding';
 import OnboardingDetail from './pages/OnboardingDetail';
 import ShadowPeriod from './pages/ShadowPeriod';
-import Systems from './pages/Systems';
 import SystemDetail from './pages/SystemDetail';
 import Resources from './pages/Resources';
 import Caddy from './pages/Caddy';
@@ -40,7 +39,7 @@ export default function HubRoutes() {
         <Route path="onboarding" element={<Onboarding />} />
         <Route path="onboarding/:id" element={<OnboardingDetail />} />
         <Route path="shadow" element={<ShadowPeriod />} />
-        <Route path="systems" element={<Systems />} />
+        <Route path="systems" element={<Navigate to="/training-hub/resources?tab=systems" replace />} />
         <Route path="systems/:id" element={<SystemDetail />} />
         <Route path="resources" element={<Resources />} />
         <Route path="caddy" element={<Caddy />} />

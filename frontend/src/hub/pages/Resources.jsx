@@ -5,6 +5,7 @@ import api, { errMsg } from '../api';
 import useLoad from '../hooks/useLoad';
 import { PageTitle, Panel, EmptyState, Loading, Icon, Modal, FileDrop } from '../components/ui';
 import { fmtDate, fileSize } from '../lib/format';
+import Systems from './Systems';
 
 const TYPES = { video: ['circle-play', 'Video'], guide: ['file-text', 'Guide'], image: ['image', 'Image'], template: ['download', 'Template'] };
 
@@ -65,6 +66,24 @@ function UploadModal({ cats, systems, onClose }) {
 
 export default function Resources() {
   const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'systems' ? 'systems' : 'files';
+  const tabs = (
+    <div className="seg mb-4">
+      <button className={tab === 'files' ? 'active' : ''} onClick={() => setParams({})}>Files &amp; links</button>
+      <button className={tab === 'systems' ? 'active' : ''} onClick={() => setParams({ tab: 'systems' })}>Training Systems</button>
+    </div>
+  );
+  if (tab === 'systems') return (
+    <div>
+      <PageTitle title="Resources" sub="Training videos, guides, templates and training systems — shared across all training." />
+      {tabs}
+      <Systems embedded />
+    </div>
+  );
+  return <ResourceFiles params={params} setParams={setParams} tabs={tabs} />;
+}
+
+function ResourceFiles({ params, setParams, tabs }) {
   const type = params.get('type') || '';
   const category = params.get('category_id') || '';
   const system = params.get('system_id') || '';
@@ -88,6 +107,7 @@ export default function Resources() {
       <PageTitle title="Resources" sub="Training videos, guides, examples, templates and SDS — shared across all training.">
         <button className="btn btn-primary" onClick={() => setUpload(true)}>+ Upload Resource</button>
       </PageTitle>
+      {tabs}
       <Panel>
         <div className="toolbar">
           <div className="filter-tabs">

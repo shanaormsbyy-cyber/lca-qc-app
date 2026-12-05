@@ -84,7 +84,7 @@ function CategoriesModal({ onClose }) {
   );
 }
 
-export default function Systems() {
+export default function Systems({ embedded = false }) {
   const navigate = useNavigate();
   const [systems] = useLoad(() => api.get('/systems').then(r => r.data));
   const [cats] = useLoad(() => api.get('/systems/categories').then(r => r.data));
@@ -110,10 +110,17 @@ export default function Systems() {
 
   return (
     <div>
-      <PageTitle title="Training Systems" sub="Manage standardised training methods and resources.">
-        <button className="btn btn-primary" onClick={() => setEdit('new')}>+ Add Training System</button>
-      </PageTitle>
-      <div className="two-col">
+      {embedded ? (
+        <div className="row-gap mb-4" style={{ justifyContent: 'space-between' }}>
+          <span className="muted small">Standardised training methods — open one to see how it's done.</span>
+          <button className="btn btn-primary" onClick={() => setEdit('new')}>+ Add Training System</button>
+        </div>
+      ) : (
+        <PageTitle title="Training Systems" sub="Manage standardised training methods and resources.">
+          <button className="btn btn-primary" onClick={() => setEdit('new')}>+ Add Training System</button>
+        </PageTitle>
+      )}
+      <div className={embedded ? 'stack' : 'two-col'}>
         <div className="stack">
           <div className="cards-grid">
             {top.map(s => (
@@ -162,7 +169,7 @@ export default function Systems() {
             )}
           </Panel>
         </div>
-        <div className="stack">
+        {!embedded && <div className="stack">
           <Panel title="Training Resources" icon="book-open">
             <p className="muted small mb-4">Guides, videos and tools to support trainer delivery.</p>
             <div className="three-col" style={{ gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: 8 }}>
@@ -187,7 +194,7 @@ export default function Systems() {
               </div>
             </div>
           </Panel>
-        </div>
+        </div>}
       </div>
       {edit && <SystemEditModal system={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
       {catModal && <CategoriesModal onClose={() => setCatModal(false)} />}

@@ -14,7 +14,7 @@ export default function SystemDetail() {
   return (
     <div className="stack">
       <Panel>
-        <Link to="/training-hub/systems" className="muted small">← Training Systems</Link>
+        <Link to="/training-hub/resources?tab=systems" className="muted small">← Training Systems</Link>
         <div className="row-gap mt-4" style={{ gap: 16 }}>
           <div className="hub-header-icon" style={{ background: 'var(--cyan-dim)', color: 'var(--cyan)', boxShadow: 'none' }}><Icon name={s.icon} size={26} /></div>
           <div className="grow">

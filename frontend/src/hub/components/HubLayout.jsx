@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
-import { GraduationCap, Search, Home, Users, CalendarDays, Award, UserPlus, UsersRound, Layers, BookOpen, Lightbulb } from 'lucide-react';
+import { GraduationCap, Search, Home, Users, CalendarDays, Award, UserPlus, UsersRound, BookOpen, Lightbulb } from 'lucide-react';
 import api from '../api';
 
 // Hub pages live under /training-hub inside the QC app; QC's Layout provides the sidebar.
@@ -12,7 +12,6 @@ const TABS = [
   ['/training-hub/competencies', 'Competencies', Award],
   ['/training-hub/onboarding', 'Onboarding', UserPlus],
   ['/training-hub/shadow', 'Shadow Period', UsersRound],
-  ['/training-hub/systems', 'Training Systems', Layers],
   ['/training-hub/resources', 'Resources', BookOpen],
 ];
 

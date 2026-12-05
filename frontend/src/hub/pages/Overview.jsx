@@ -67,7 +67,7 @@ export default function Overview() {
     ['award', 'Run Competency', () => navigate('/training-hub/competencies?assess=1')],
     ['users', 'Start Shadow Period', () => navigate('/training-hub/shadow?start=1')],
     ['clipboard-check', 'New Hire Setup', () => setShowNewHire(true)],
-    ['book-open', 'Training Systems', () => navigate('/training-hub/systems')],
+    ['book-open', 'Training Systems', () => navigate('/training-hub/resources?tab=systems')],
     ['play-circle', 'Training Resources', () => navigate('/training-hub/resources')],
   ];
 
