@@ -268,3 +268,14 @@
 @media (min-width: 1101px) {
 .hub-root .two-col.side-narrow { grid-template-columns: minmax(0, 1fr) 270px; }
 }
+
+/* Plan modules: grouped by room, with planned date, level and competent date */
+.hub-root .module-table { overflow-x: auto; }
+.hub-root .module-row { display: grid; grid-template-columns: minmax(220px, 1fr) 150px 252px 110px; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--glass-border); min-width: 820px; }
+.hub-root .module-head { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--t3); padding: 6px 0; }
+.hub-root .module-group { color: var(--cyan); font-weight: 700; font-size: 13px; padding: 12px 0 4px; min-width: 820px; }
+.hub-root .module-row .check-row { padding: 0; }
+.hub-root .module-row.done .module-title .grow { text-decoration: line-through; color: var(--t2); }
+.hub-root .module-date.form-input { padding: 6px 8px; font-size: 13px; }
+.hub-root .module-level button { font-size: 12px; padding: 5px 10px; }
+.hub-root .module-row .module-level { justify-self: start; }

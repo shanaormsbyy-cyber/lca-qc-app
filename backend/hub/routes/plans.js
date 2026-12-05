@@ -162,7 +162,9 @@ module.exports = (db) => {
     if (p.staff_id && p.competency_snapshot) {
       competency_changed = JSON.stringify(competencySnapshot(db, p.staff_id)) !== p.competency_snapshot;
     }
-    const modules = modulesOf.all(id);
+    const modules = db.prepare(`SELECT m.*, r.id AS room_id, r.name AS room_name, r.sort_order AS room_sort
+      FROM plan_modules m LEFT JOIN skills k ON k.id = m.skill_id LEFT JOIN competency_rooms r ON r.id = k.room_id
+      WHERE m.plan_id = ? ORDER BY m.sort_order, m.id`).all(id);
     const done = modules.filter(m => m.completed).length;
     res.json({
       ...p, modules, sessions: sessionsOf.all(id), competency_changed,
@@ -259,13 +261,30 @@ module.exports = (db) => {
   router.put('/:id/modules/:moduleId', (req, res) => {
     const m = db.prepare('SELECT * FROM plan_modules WHERE id = ? AND plan_id = ?').get(Number(req.params.moduleId), Number(req.params.id));
     if (!m) return res.status(404).json({ error: 'Not found' });
-    const completed = !!(req.body && req.body.completed);
-    db.tx(() => {
-      db.prepare('UPDATE plan_modules SET completed = ?, completed_at = ?, completed_by = ? WHERE id = ?')
-        .run(completed ? 1 : 0, completed ? today() : null, completed ? req.manager.id : null, m.id);
-      removeUses(db, 'plan_module', m.id);
-      if (completed && m.system_id) recordUse(db, m.system_id, 'plan_module', m.id);
-    });
+    const b = req.body || {};
+    if (b.planned_date !== undefined) {
+      db.prepare('UPDATE plan_modules SET planned_date = ? WHERE id = ?').run(b.planned_date || null, m.id);
+    }
+    // Level and the tick stay in step: Competent = ticked off (dated today); anything else = not done.
+    let completed;
+    let level = m.level;
+    if (b.level !== undefined) {
+      if (b.level && !['introduced', 'practicing', 'competent'].includes(b.level)) return res.status(400).json({ error: 'Unknown level' });
+      level = b.level || null;
+      completed = level === 'competent';
+    } else if (b.completed !== undefined) {
+      completed = !!b.completed;
+      level = completed ? 'competent' : (m.level === 'competent' ? null : m.level);
+    }
+    if (completed !== undefined) {
+      db.tx(() => {
+        const wasDone = !!m.completed;
+        db.prepare('UPDATE plan_modules SET completed = ?, completed_at = ?, completed_by = ?, level = ? WHERE id = ?')
+          .run(completed ? 1 : 0, completed ? (wasDone ? m.completed_at : today()) : null, completed ? (wasDone ? m.completed_by : req.manager.id) : null, level, m.id);
+        removeUses(db, 'plan_module', m.id);
+        if (completed && m.system_id) recordUse(db, m.system_id, 'plan_module', m.id);
+      });
+    }
     emit();
     res.json({ ok: true });
   });

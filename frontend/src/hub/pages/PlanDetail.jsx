@@ -5,6 +5,42 @@ import useLoad from '../hooks/useLoad';
 import { Panel, ProgressBar, StatusPill, TypeTag, EmptyState, Loading, Icon, Modal } from '../components/ui';
 import { fmtDate, fmtShort, fmtTime, PLAN_TYPES } from '../lib/format';
 
+const LEVEL_BTNS = [['introduced', 'Introduced'], ['practicing', 'Practising'], ['competent', 'Competent']];
+
+// Group modules by the competency room their skill belongs to; skills with no room go under "Other",
+// steps not tied to a skill under "General".
+function groupModules(modules) {
+  const groups = new Map();
+  for (const m of modules) {
+    const foundation = !m.room_id && m.title.startsWith('Foundations — ');
+    const key = m.room_id ? `r${m.room_id}` : foundation ? 'foundations' : m.skill_id ? 'other' : 'general';
+    const name = m.room_name || { foundations: 'Foundations', other: 'Other', general: 'General' }[key];
+    const sort = m.room_id ? (m.room_sort ?? 0) : { foundations: -1, other: 1e6, general: 1e6 + 1 }[key];
+    if (!groups.has(key)) groups.set(key, { key, name, sort, rows: [] });
+    groups.get(key).rows.push(m);
+  }
+  return [...groups.values()].sort((a, b) => a.sort - b.sort);
+}
+
+function ModuleRow({ planId, m }) {
+  const put = (body) => api.put(`/plans/${planId}/modules/${m.id}`, body).catch(() => {});
+  const prefix = m.room_name ? `${m.room_name} — ` : '';
+  const title = prefix && m.title.startsWith(prefix) ? m.title.slice(prefix.length) : m.title;
+  return (
+    <div className={`module-row${m.completed ? ' done' : ''}`}>
+      <label className="check-row module-title">
+        <input type="checkbox" checked={!!m.completed} onChange={() => put({ completed: !m.completed })} />
+        <span className="grow">{title}{m.notes ? <span className="muted small" style={{ display: 'block', whiteSpace: 'pre-wrap' }}>{m.notes}</span> : null}</span>
+      </label>
+      <input type="date" className="form-input module-date" title="Planned date" value={m.planned_date || ''} onChange={e => put({ planned_date: e.target.value })} />
+      <div className="seg module-level">
+        {LEVEL_BTNS.map(([k, l]) => <button key={k} type="button" className={m.level === k ? 'active' : ''} onClick={() => put({ level: m.level === k ? null : k })}>{l}</button>)}
+      </div>
+      <span className="small module-done">{m.completed_at ? fmtDate(m.completed_at) : <span className="muted">—</span>}</span>
+    </div>
+  );
+}
+
 export default function PlanDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -61,15 +97,21 @@ export default function PlanDetail() {
         {msg && <div className="notice notice-cyan mt-16"><Icon name="info" /><div>{msg}</div></div>}
       </Panel>
 
-      <div className="two-col">
+      <div className="stack">
         <Panel title="Modules" icon="list-checks">
-          {p.modules.length === 0 ? <EmptyState text="No modules yet." action={<button className="btn btn-primary btn-sm" onClick={() => navigate(`/training-hub/plans/${id}/edit`)}>Add modules</button>} /> : p.modules.map(m => (
-            <label key={m.id} className={`check-row${m.completed ? ' done' : ''}`} style={{ borderBottom: '1px solid var(--glass-border)', padding: '10px 0' }}>
-              <input type="checkbox" checked={!!m.completed} onChange={() => api.put(`/plans/${id}/modules/${m.id}`, { completed: !m.completed })} />
-              <span className="grow">{m.title}{m.notes ? <span className="muted small" style={{ display: 'block', textDecoration: 'none', whiteSpace: 'pre-wrap' }}>{m.notes}</span> : null}</span>
-              {m.completed_at && <span className="muted small">{fmtDate(m.completed_at)}</span>}
-            </label>
-          ))}
+          {p.modules.length === 0 ? <EmptyState text="No modules yet." action={<button className="btn btn-primary btn-sm" onClick={() => navigate(`/training-hub/plans/${id}/edit`)}>Add modules</button>} /> : (
+            <div className="module-table">
+              <div className="module-row module-head">
+                <span className="module-title">Module</span><span className="module-date">Planned date</span><span className="module-level">Level</span><span className="module-done">Competent on</span>
+              </div>
+              {groupModules(p.modules).map(g => (
+                <React.Fragment key={g.key}>
+                  <div className="module-group">{g.name} · {g.rows.length}</div>
+                  {g.rows.map(m => <ModuleRow key={m.id} planId={id} m={m} />)}
+                </React.Fragment>
+              ))}
+            </div>
+          )}
         </Panel>
         <Panel title="Sessions" icon="calendar-days">
           {p.sessions.length === 0 ? <EmptyState icon="calendar-days" text="No sessions scheduled." /> : p.sessions.map(s => (

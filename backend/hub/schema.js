@@ -264,6 +264,8 @@ function applySchema(db) {
     'ALTER TABLE onboarding_checklist_items ADD COLUMN details TEXT',
     "ALTER TABLE caddy_items ADD COLUMN category TEXT DEFAULT 'chemicals'",  // chemicals | tools | equipment
     'ALTER TABLE skills ADD COLUMN room_id INTEGER',                         // competency room the skill belongs to
+    'ALTER TABLE plan_modules ADD COLUMN planned_date TEXT',                 // when the trainer plans to go over it
+    'ALTER TABLE plan_modules ADD COLUMN level TEXT',                        // introduced | practicing | competent
   ]) {
     try { db.exec(sql); } catch (_) { /* already exists */ }
   }
