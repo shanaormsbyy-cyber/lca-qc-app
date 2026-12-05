@@ -80,18 +80,6 @@ export default function CompetencyDetail() {
               );
             })}
           </Panel>
-          <Panel title="How it's taught" icon="lightbulb" right={<Link className="panel-link" to="/training-hub/foundations">Edit prompts</Link>}>
-            {c.foundation_prompts.length === 0 && <EmptyState icon="lightbulb" text="No teaching content for this skill yet." />}
-            {c.foundation_prompts.length > 0 && <>
-              <div className="strong small mb-4">Foundations prompts</div>
-              {c.foundation_prompts.map((p, i) => (
-                <div key={p.id} className="check-item-row" style={{ cursor: 'default' }}>
-                  <span className="step-num" style={{ color: 'var(--cyan)' }}>{i + 1}</span>
-                  <div className="grow"><div className="check-item-title">{p.text}</div>{p.details && <div className="check-item-details">{p.details}</div>}</div>
-                </div>
-              ))}
-            </>}
-          </Panel>
         </div>
 
         <Panel title={`Assessment history (${c.assessments.length})`} icon="history">
