@@ -62,7 +62,7 @@ export default function Trainees() {
             <button className="mini-card" onClick={() => setModal('trained')}><Icon name="badge-check" className="mini-card-icon" size={26} />
               <div><div className="strong">Existing cleaner — already trained</div><div className="muted small">Record them as signed off and competent, then flag skills or start a plan.</div></div></button>
             <button className="mini-card" onClick={() => navigate('/training-hub/plans/new')}><Icon name="calendar-plus" className="mini-card-icon" size={26} />
-              <div><div className="strong">Put someone on a training plan</div><div className="muted small">Development, PIP, cross-training or reassessment.</div></div></button>
+              <div><div className="strong">Put someone on a training plan</div><div className="muted small">Development or reassessment.</div></div></button>
           </div>
         </Modal>
       )}

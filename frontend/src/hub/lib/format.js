@@ -56,8 +56,8 @@ export function initials(name) {
 export const PLAN_TYPES = {
   new_hire: { label: 'New Hire', tone: 'cyan' },
   development: { label: 'Development', tone: 'blue' },
-  pip: { label: 'PIP', tone: 'amber' },
-  cross_training: { label: 'Cross-Training', tone: 'purple' },
+  pip: { label: 'PIP', tone: 'amber', retired: true }, // kept only so older plans still show a label
+  cross_training: { label: 'Cross-Training', tone: 'purple', retired: true },
   reassessment: { label: 'Reassessment', tone: 'outline' },
 };
 

@@ -120,7 +120,7 @@ export default function PlanBuilder() {
               </select></div>
             <div className="form-group"><label className="form-label">Plan type</label>
               <select className="form-select" value={plan.type} onChange={e => set({ type: e.target.value })}>
-                {Object.entries(PLAN_TYPES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+                {Object.entries(PLAN_TYPES).filter(([k, v]) => !v.retired || k === plan.type).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
               </select></div>
           </div>
           {sugg && (
@@ -211,7 +211,7 @@ export default function PlanBuilder() {
             <div className="form-row">
               <div className="form-group"><label className="form-label">Type</label>
                 <select className="form-select" value={plan.type} onChange={e => set({ type: e.target.value })}>
-                  {Object.entries(PLAN_TYPES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+                  {Object.entries(PLAN_TYPES).filter(([k, v]) => !v.retired || k === plan.type).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
                 </select></div>
               <div className="form-group"><label className="form-label">Trainer</label>
                 <select className="form-select" value={plan.trainer_id} onChange={e => set({ trainer_id: e.target.value })}>
