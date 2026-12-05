@@ -172,7 +172,7 @@ function CompetenciesStage({ ob }) {
     </div>
   );
   return (
-    <Panel title="Room Competencies" icon="award" right={<button className="btn btn-ghost btn-sm" onClick={() => navigate(`/training-hub/trainees/${ob.staff_id}`)}>Add or change skills</button>}>
+    <Panel title="Competencies" icon="award" right={<button className="btn btn-ghost btn-sm" onClick={() => navigate(`/training-hub/trainees/${ob.staff_id}`)}>Add or change skills</button>}>
       <div className="row-gap mb-4"><span className="small muted">Required skills signed off</span><span className="grow" /><span className="strong">{competent} of {required.length}</span></div>
       <ProgressBar pct={required.length ? (competent / required.length) * 100 : 0} tone={required.length && competent === required.length ? 'green' : 'cyan'} />
       <div className="mt-16">{required.length === 0 ? <EmptyState text="No required skills." /> : required.map(row)}</div>

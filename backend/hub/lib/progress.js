@@ -1,4 +1,4 @@
-const STAGES = ['Setup & Induction', 'Foundations Training', 'Room Competencies', 'Shadow Period', 'Final Assessment & Sign Off'];
+const STAGES = ['Setup & Induction', 'Foundations Training', 'Competencies', 'Shadow Period', 'Final Assessment & Sign Off'];
 
 // Shadow period status: 'signed_off' | 'ready' | 'review_due' | 'in_progress'
 function shadowStatus(period, shifts, today) {

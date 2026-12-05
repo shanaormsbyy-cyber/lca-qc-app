@@ -68,7 +68,7 @@ export const LEVELS = {
   competent: { label: 'Competent', tone: 'green' },
 };
 
-export const STAGES = ['Setup & Induction', 'Foundations Training', 'Room Competencies', 'Shadow Period', 'Final Assessment & Sign Off'];
+export const STAGES = ['Setup & Induction', 'Foundations Training', 'Competencies', 'Shadow Period', 'Final Assessment & Sign Off'];
 
 export function fileSize(bytes) {
   if (!bytes && bytes !== 0) return '';

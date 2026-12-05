@@ -28,7 +28,7 @@ function TraineeSnapshot({ trainees }) {
               <div className="mt-16"><JourneyStrip current={detail.onboarding.record_status === 'completed' ? 6 : detail.onboarding.stage} compact /></div>
             </>
           ) : <div className="muted small mb-4">Not in onboarding — on a training plan.</div>}
-          <div className="row-gap mt-16 mb-4"><span className="strong small">Room Competencies</span><span className="grow" /><span className="muted small">{signed}/{required.length} Signed Off</span></div>
+          <div className="row-gap mt-16 mb-4"><span className="strong small">Competencies</span><span className="grow" /><span className="muted small">{signed}/{required.length} Signed Off</span></div>
           {required.length ? (
             <div className="skill-grid">
               {required.map(c => (
