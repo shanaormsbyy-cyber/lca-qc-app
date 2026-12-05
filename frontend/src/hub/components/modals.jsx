@@ -170,7 +170,9 @@ export function AssessmentModal({ competency, onClose }) {
   const [form, setForm] = useState({ date: todayStr(), level: 'practicing', notes: '' });
   const [ticks, setTicks] = useState([]);
   const [toPlan, setToPlan] = useState([]); // criterion ids (not met) to add to the training plan
-  const [inPlan, setInPlan] = useState([]); // criterion texts already in an open training plan
+  const [planSteps, setPlanSteps] = useState([]); // [{ text, completed }] criteria that are steps in an open training plan
+  const inPlan = planSteps.filter(p => !p.completed).map(p => p.text);
+  const doneInPlan = planSteps.filter(p => p.completed).map(p => p.text);
   const [files, setFiles] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -178,8 +180,15 @@ export function AssessmentModal({ competency, onClose }) {
   useEffect(() => {
     if (!comp) return;
     api.get(`/competencies/${comp.id}/assessments`).then(r => setLast(r.data[0] || null)).catch(() => {});
-    api.get(`/competencies/${comp.id}/criteria-in-plan`).then(r => setInPlan(r.data)).catch(() => setInPlan([]));
+    api.get(`/competencies/${comp.id}/criteria-in-plan`).then(r => setPlanSteps(r.data)).catch(() => setPlanSteps([]));
   }, [comp && comp.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Criteria already ticked off in the training plan start ticked here.
+  useEffect(() => {
+    if (!skill || !doneInPlan.length) return;
+    const ids = skill.criteria.filter(c => doneInPlan.includes(c.text)).map(c => c.id);
+    setTicks(t => [...new Set([...t, ...ids])]);
+  }, [skill && skill.id, planSteps]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = async () => {
     setBusy(true); setError('');
@@ -239,9 +248,11 @@ export function AssessmentModal({ competency, onClose }) {
             const met = ticks.includes(c.id);
             const planned = toPlan.includes(c.id);
             const itp = inPlan.includes(c.text);
+            const done = doneInPlan.includes(c.text);
             return (
               <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <label className="check-row grow"><input type="checkbox" checked={met} onChange={() => toggleTick(c.id)} /><span>{c.text}</span></label>
+                {done && met && <span className="pill pill-green" title="Ticked off in their training plan" style={{ whiteSpace: 'nowrap' }}>Done in plan</span>}
                 {itp && <span className="pill pill-cyan" title="Already in their training plan" style={{ whiteSpace: 'nowrap' }}>ITP</span>}
                 {!met && !itp && (
                   <button type="button" className={`btn btn-sm ${planned ? 'btn-primary' : 'btn-ghost'}`} style={{ whiteSpace: 'nowrap' }} onClick={() => togglePlan(c.id)}>
