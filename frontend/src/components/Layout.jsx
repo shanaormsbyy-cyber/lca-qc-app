@@ -17,7 +17,7 @@ const NAV = [
 ];
 
 export default function Layout() {
-  const { manager, logout } = useAuth();
+  const { manager, logout, isAdmin } = useAuth();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   // Location filter: remembered on this device; pages reload (remount) when it changes.
@@ -55,7 +55,7 @@ export default function Layout() {
           </select>
         </div>
         <nav className="sidebar-nav">
-          {NAV.map(n => (
+          {NAV.filter(n => isAdmin || n.to !== '/settings').map(n => (
             <NavLink
               key={n.to}
               to={n.to}

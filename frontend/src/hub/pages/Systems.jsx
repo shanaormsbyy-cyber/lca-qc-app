@@ -5,6 +5,7 @@ import api, { errMsg } from '../api';
 import useLoad from '../hooks/useLoad';
 import { PageTitle, Panel, EmptyState, Loading, Icon, Modal } from '../components/ui';
 import { fmtDate } from '../lib/format';
+import useIsAdmin from '../lib/useIsAdmin';
 
 const ICONS = ['clipboard-check', 'refresh-cw', 'user-plus', 'sparkles', 'flask-conical', 'spray-can', 'users', 'door-open', 'layers', 'footprints', 'book-open', 'shield-check', 'bed-double', 'bath', 'star', 'heart-handshake'];
 
@@ -85,6 +86,7 @@ function CategoriesModal({ onClose }) {
 }
 
 export default function Systems({ embedded = false }) {
+  const isAdmin = useIsAdmin();
   const navigate = useNavigate();
   const [systems] = useLoad(() => api.get('/systems').then(r => r.data));
   const [cats] = useLoad(() => api.get('/systems/categories').then(r => r.data));
@@ -113,11 +115,11 @@ export default function Systems({ embedded = false }) {
       {embedded ? (
         <div className="row-gap mb-4" style={{ justifyContent: 'space-between' }}>
           <span className="muted small">Standardised training methods — open one to see how it's done.</span>
-          <button className="btn btn-primary" onClick={() => setEdit('new')}>+ Add Training System</button>
+          {isAdmin && <button className="btn btn-primary" onClick={() => setEdit('new')}>+ Add Training System</button>}
         </div>
       ) : (
         <PageTitle title="Training Systems" sub="Manage standardised training methods and resources.">
-          <button className="btn btn-primary" onClick={() => setEdit('new')}>+ Add Training System</button>
+          {isAdmin && <button className="btn btn-primary" onClick={() => setEdit('new')}>+ Add Training System</button>}
         </PageTitle>
       )}
       <div className={embedded ? 'stack' : 'two-col'}>
@@ -136,7 +138,7 @@ export default function Systems({ embedded = false }) {
             <div className="toolbar" style={{ margin: 0 }}>
               <div className="hub-search" style={{ width: 220 }}><Search size={14} /><input placeholder="Search training systems…" value={q} onChange={e => setQ(e.target.value)} /></div>
               <select className="form-select" value={cat} onChange={e => (e.target.value === 'edit' ? setCatModal(true) : setCat(e.target.value))}>
-                <option value="">All Categories</option>{cats.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}<option value="edit">Edit categories…</option>
+                <option value="">All Categories</option>{cats.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}{isAdmin && <option value="edit">Edit categories…</option>}
               </select>
             </div>}>
             {shown.length === 0 ? <EmptyState text="No training systems match." /> : (
@@ -152,7 +154,7 @@ export default function Systems({ embedded = false }) {
                         <td className="small">{s.uses} uses</td>
                         <td style={{ position: 'relative' }}>
                           <button className="icon-btn" onClick={() => navigate(`/training-hub/systems/${s.id}`)}><Eye size={15} /></button>{' '}
-                          <button className="icon-btn" onClick={() => setMenu(menu === s.id ? null : s.id)}><MoreHorizontal size={15} /></button>
+                          {isAdmin && <button className="icon-btn" onClick={() => setMenu(menu === s.id ? null : s.id)}><MoreHorizontal size={15} /></button>}
                           {menu === s.id && (
                             <div className="search-drop" style={{ right: 0, left: 'auto', width: 160, top: 40 }}>
                               <button className="search-item" onClick={() => { setEdit(s); setMenu(null); }}>Edit</button>

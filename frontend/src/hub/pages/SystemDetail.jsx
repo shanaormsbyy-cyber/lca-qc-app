@@ -3,10 +3,12 @@ import { useParams, Link } from 'react-router-dom';
 import api from '../api';
 import useLoad from '../hooks/useLoad';
 import { Panel, EmptyState, Loading, Icon } from '../components/ui';
+import useIsAdmin from '../lib/useIsAdmin';
 import { SystemEditModal } from './Systems';
 import { fmtDate } from '../lib/format';
 
 export default function SystemDetail() {
+  const isAdmin = useIsAdmin();
   const { id } = useParams();
   const [s] = useLoad(() => api.get(`/systems/${id}`).then(r => r.data), [id]);
   const [edit, setEdit] = useState(false);
@@ -25,7 +27,7 @@ export default function SystemDetail() {
             </div>
             {s.description && <p className="page-sub">{s.description}</p>}
           </div>
-          <button className="btn btn-secondary" onClick={() => setEdit(true)}>Edit</button>
+          {isAdmin && <button className="btn btn-secondary" onClick={() => setEdit(true)}>Edit</button>}
         </div>
       </Panel>
       <div className="two-col">

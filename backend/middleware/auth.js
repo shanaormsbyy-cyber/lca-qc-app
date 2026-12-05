@@ -28,4 +28,17 @@ function requireStaffAuth(req, res, next) {
   }
 }
 
-module.exports = { requireAuth, requireStaffAuth, SECRET };
+// Role is read from the database on each request so a change takes effect immediately.
+function roleOf(managerId) {
+  const db = require('../db');
+  const r = db.prepare('SELECT role FROM managers WHERE id = ?').get(managerId);
+  return r && r.role === 'manager' ? 'manager' : 'admin';
+}
+
+// Use after requireAuth: only admins may continue.
+function requireAdmin(req, res, next) {
+  if (!req.manager || roleOf(req.manager.id) !== 'admin') return res.status(403).json({ error: 'Only admins can do this' });
+  next();
+}
+
+module.exports = { requireAuth, requireStaffAuth, requireAdmin, roleOf, SECRET };

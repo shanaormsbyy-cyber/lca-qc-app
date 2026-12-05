@@ -6,6 +6,7 @@ import useLoad from '../hooks/useLoad';
 import { PageTitle, Panel, EmptyState, Loading, Icon, Modal, FileDrop } from '../components/ui';
 import { fmtDate, fileSize } from '../lib/format';
 import Systems from './Systems';
+import useIsAdmin from '../lib/useIsAdmin';
 
 const TYPES = { video: ['circle-play', 'Video'], guide: ['file-text', 'Guide'], image: ['image', 'Image'], template: ['download', 'Template'] };
 
@@ -84,6 +85,7 @@ export default function Resources() {
 }
 
 function ResourceFiles({ params, setParams, tabs }) {
+  const isAdmin = useIsAdmin();
   const type = params.get('type') || '';
   const category = params.get('category_id') || '';
   const system = params.get('system_id') || '';
@@ -105,7 +107,7 @@ function ResourceFiles({ params, setParams, tabs }) {
   return (
     <div>
       <PageTitle title="Resources" sub="Training videos, guides, examples, templates and SDS — shared across all training.">
-        <button className="btn btn-primary" onClick={() => setUpload(true)}>+ Upload Resource</button>
+        {isAdmin && <button className="btn btn-primary" onClick={() => setUpload(true)}>+ Upload Resource</button>}
       </PageTitle>
       {tabs}
       <Panel>
@@ -125,7 +127,7 @@ function ResourceFiles({ params, setParams, tabs }) {
           </div>
         </div>
         {error && <div className="form-error mb-4">{error}</div>}
-        {shown.length === 0 ? <EmptyState icon="book-open" text="No resources here yet." action={<button className="btn btn-primary btn-sm" onClick={() => setUpload(true)}>Upload Resource</button>} /> : (
+        {shown.length === 0 ? <EmptyState icon="book-open" text="No resources here yet." action={isAdmin ? <button className="btn btn-primary btn-sm" onClick={() => setUpload(true)}>Upload Resource</button> : null} /> : (
           <div className="cards-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
             {shown.map(r => (
               <div key={r.id} className="res-card">
@@ -136,7 +138,7 @@ function ResourceFiles({ params, setParams, tabs }) {
                   <div className="muted small">{r.is_link ? 'Link' : fileSize(r.size)} · {fmtDate(r.created_at)}</div>
                 </div>
                 <a className="icon-btn" href={r.url} target="_blank" rel="noreferrer"><ExternalLink size={14} /></a>
-                <button className="icon-btn danger" onClick={() => remove(r)}><Trash2 size={14} /></button>
+                {isAdmin && <button className="icon-btn danger" onClick={() => remove(r)}><Trash2 size={14} /></button>}
               </div>
             ))}
           </div>

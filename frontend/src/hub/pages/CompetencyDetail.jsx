@@ -6,6 +6,7 @@ import useLoad from '../hooks/useLoad';
 import { Panel, StatusPill, Avatar, Loading, Icon, EmptyState } from '../components/ui';
 import { AssessmentModal, CompetencyActionModal, addCompetencyToPlan } from '../components/modals';
 import { fmtDate, LEVELS } from '../lib/format';
+import useIsAdmin from '../lib/useIsAdmin';
 
 const LEVEL_ORDER = ['introduced', 'practicing', 'competent'];
 
@@ -24,6 +25,7 @@ function LevelLadder({ level }) {
 }
 
 export default function CompetencyDetail() {
+  const isAdmin = useIsAdmin();
   const { id } = useParams();
   const [c] = useLoad(() => api.get(`/competencies/${id}`).then(r => r.data), [id]);
   const [assess, setAssess] = useState(false);
@@ -68,7 +70,7 @@ export default function CompetencyDetail() {
 
       <div className="two-col-even">
         <div className="stack">
-          <Panel title="What competent looks like" icon="badge-check" right={<Link className="panel-link" to="/training-hub/competencies/skills">Edit criteria</Link>}>
+          <Panel title="What competent looks like" icon="badge-check" right={isAdmin ? <Link className="panel-link" to="/training-hub/competencies/skills">Edit criteria</Link> : null}>
             {c.criteria.length === 0 ? <EmptyState icon="badge-check" text="No criteria set for this skill yet." /> : c.criteria.map(cr => {
               const last = c.assessments[0]?.criteria?.find(x => x.text === cr.text);
               return (

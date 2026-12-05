@@ -4,6 +4,7 @@ import { ChevronRight, ArrowRight, Plus, Trash2, ArrowUp, ArrowDown } from 'luci
 import api, { errMsg } from '../api';
 import useLoad from '../hooks/useLoad';
 import { PageTitle, StatTile, Panel, ProgressCell, StatusPill, Avatar, JourneyStrip, EmptyState, Loading, Icon, Modal } from '../components/ui';
+import useIsAdmin from '../lib/useIsAdmin';
 import { NewHireSetupModal } from '../components/modals';
 import { fmtDate, STAGES } from '../lib/format';
 
@@ -65,6 +66,7 @@ function ChecklistTemplateModal({ onClose }) {
 }
 
 export default function Onboarding() {
+  const isAdmin = useIsAdmin();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [rows] = useLoad(() => api.get('/onboarding').then(r => r.data));
@@ -84,7 +86,7 @@ export default function Onboarding() {
   return (
     <div>
       <PageTitle title="Onboarding" sub="Manage new starter induction and onboarding progress. Click a name to open their onboarding checklist.">
-        <button className="btn btn-ghost" onClick={() => setTemplate(true)}>Edit checklist template</button>
+        {isAdmin && <button className="btn btn-ghost" onClick={() => setTemplate(true)}>Edit checklist template</button>}
         <button className="btn btn-primary" onClick={() => setSetup(true)}><Icon name="user-plus" size={16} /> New Hire Setup <ArrowRight size={16} /></button>
       </PageTitle>
       <div className="tiles">
@@ -128,7 +130,7 @@ export default function Onboarding() {
         <Panel title="Onboarding Stages" icon="route"><JourneyStrip current={1} /></Panel>
       </div>
       {setup && <NewHireSetupModal onClose={() => { setSetup(false); if (params.get('setup')) setParams({}); }} />}
-      {template && <ChecklistTemplateModal onClose={() => { setTemplate(false); if (params.get('template')) setParams({}); }} />}
+      {template && isAdmin && <ChecklistTemplateModal onClose={() => { setTemplate(false); if (params.get('template')) setParams({}); }} />}
     </div>
   );
 }

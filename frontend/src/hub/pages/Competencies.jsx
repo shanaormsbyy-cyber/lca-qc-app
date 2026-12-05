@@ -7,8 +7,10 @@ import { PageTitle, StatTile, Panel, StatusPill, Avatar, EmptyState, Loading, Ic
 import { LEVELS } from '../lib/format';
 import { AssessmentModal, AssignAssessmentModal, CompetencyActionModal, AssessRoomModal, addCompetencyToPlan } from '../components/modals';
 import { fmtDate, fmtDayMonth, todayStr, addDays } from '../lib/format';
+import useIsAdmin from '../lib/useIsAdmin';
 
 export default function Competencies() {
+  const isAdmin = useIsAdmin();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [rows] = useLoad(() => api.get('/competencies').then(r => r.data));
@@ -84,7 +86,7 @@ export default function Competencies() {
           <option value="">All Skills</option>
           {skillOpts.map(([id, n]) => <option key={id} value={id}>{n}</option>)}
         </select>
-        <button className="btn btn-ghost" onClick={() => navigate('/training-hub/competencies/skills')}><Settings2 size={16} /> Manage Rooms & Skills</button>
+        {isAdmin && <button className="btn btn-ghost" onClick={() => navigate('/training-hub/competencies/skills')}><Settings2 size={16} /> Manage Rooms & Skills</button>}
       </PageTitle>
 
       <div className="tiles">

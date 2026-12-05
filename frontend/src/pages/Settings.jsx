@@ -11,7 +11,7 @@ export default function Settings() {
   const [managers, setManagers] = useState([]);
   const [editingProp, setEditingProp] = useState(null);
   const [showPropModal, setShowPropModal] = useState(false);
-  const [newMgr, setNewMgr] = useState({ username: '', password: '', name: '' });
+  const [newMgr, setNewMgr] = useState({ username: '', password: '', name: '', role: 'manager' });
   const [mgrMsg, setMgrMsg] = useState('');
   const [editingMgr, setEditingMgr] = useState(null); // { id, name }
   const [loading, setLoading] = useState(true);
@@ -68,7 +68,7 @@ export default function Settings() {
     if (!newMgr.username || !newMgr.password || !newMgr.name) return;
     try {
       await api.post('/managers', newMgr);
-      setNewMgr({ username: '', password: '', name: '' });
+      setNewMgr({ username: '', password: '', name: '', role: 'manager' });
       setMgrMsg('Manager created successfully');
       load();
     } catch (e) {
@@ -85,6 +85,11 @@ export default function Settings() {
     } catch (e) {
       setMgrMsg(e.response?.data?.error || 'Error updating name');
     }
+  };
+
+  const setRole = async (m, role) => {
+    try { await api.put(`/managers/${m.id}`, { role }); setMgrMsg(''); load(); }
+    catch (e) { setMgrMsg(e.response?.data?.error || 'Error changing role'); }
   };
 
   const delManager = async (id, name) => {
@@ -264,7 +269,7 @@ export default function Settings() {
         </div>
         <div className="table-wrap mb-6">
           <table>
-            <thead><tr><th>Name</th><th>Username</th><th></th></tr></thead>
+            <thead><tr><th>Name</th><th>Username</th><th>Access</th><th></th></tr></thead>
             <tbody>
               {managers.map(m => (
                 <tr key={m.id}>
@@ -274,6 +279,12 @@ export default function Settings() {
                     ) : m.name}
                   </td>
                   <td style={{ color: 'var(--t2)' }}>{m.username}</td>
+                  <td>
+                    <select className="form-select" style={{ padding: '4px 30px 4px 8px', fontSize: 13, width: 'auto' }} value={m.role || 'admin'} onChange={e => setRole(m, e.target.value)}>
+                      <option value="admin">Admin</option>
+                      <option value="manager">Manager</option>
+                    </select>
+                  </td>
                   <td>
                     <div className="flex gap-2">
                       {editingMgr?.id === m.id ? (
@@ -305,10 +316,23 @@ export default function Settings() {
             <input className="form-input" value={newMgr.username} onChange={e => setNewMgr(f => ({ ...f, username: e.target.value }))} placeholder="e.g. jane" />
           </div>
         </div>
-        <div className="form-group" style={{ maxWidth: 300 }}>
-          <label className="form-label">Password</label>
-          <input className="form-input" type="password" value={newMgr.password} onChange={e => setNewMgr(f => ({ ...f, password: e.target.value }))} />
+        <div className="form-row mb-4">
+          <div className="form-group" style={{ maxWidth: 300 }}>
+            <label className="form-label">Password</label>
+            <input className="form-input" type="password" value={newMgr.password} onChange={e => setNewMgr(f => ({ ...f, password: e.target.value }))} />
+          </div>
+          <div className="form-group" style={{ maxWidth: 300 }}>
+            <label className="form-label">Access</label>
+            <select className="form-select" value={newMgr.role} onChange={e => setNewMgr(f => ({ ...f, role: e.target.value }))}>
+              <option value="manager">Manager</option>
+              <option value="admin">Admin</option>
+            </select>
+          </div>
         </div>
+        <p style={{ color: 'var(--t2)', fontSize: 12, marginBottom: 12 }}>
+          <b>Admin</b>: everything, including Settings and setting up training (resources, rooms &amp; skills, Foundations, caddy, training systems).
+          {' '}<b>Manager</b>: day-to-day work — QC checks, training, assessing and plans — but no Settings or setup.
+        </p>
         {mgrMsg && <p style={{ color: mgrMsg.includes('success') ? 'var(--ok)' : 'var(--red)', marginBottom: 12, fontSize: 13 }}>{mgrMsg}</p>}
         <button className="btn btn-primary" onClick={addManager}>Create Manager</button>
       </div>

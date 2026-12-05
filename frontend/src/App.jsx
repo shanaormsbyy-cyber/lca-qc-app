@@ -1,6 +1,12 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 import Layout from './components/Layout';
+
+// Settings is admin-only; managers are sent back to the dashboard.
+function AdminOnly({ children }) {
+  const { isAdmin } = useAuth();
+  return isAdmin ? children : <Navigate to="/" replace />;
+}
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Staff from './pages/Staff';
@@ -51,7 +57,7 @@ export default function App() {
         <Route path="heatpump" element={<HeatPumpTracker />} />
         <Route path="heatpump/:id" element={<HeatPumpDetail />} />
         <Route path="staff-logins" element={<Navigate to="/staff" replace />} />
-        <Route path="settings" element={<Settings />} />
+        <Route path="settings" element={<AdminOnly><Settings /></AdminOnly>} />
         <Route path="complaints" element={<Complaints />} />
         <Route path="training-hub/*" element={<HubRoutes />} />
       </Route>

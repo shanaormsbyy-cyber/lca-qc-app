@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowUp, ArrowDown, Trash2, Plus } from 'lucide-react';
 import api, { errMsg } from '../api';
 import { PageTitle, Panel, Loading, Icon, FileDrop } from '../components/ui';
+import useIsAdmin from '../lib/useIsAdmin';
 
 // The caddy list is split into three groups, saved in this order.
 const GROUPS = [
@@ -13,6 +14,7 @@ const GROUPS = [
 const emptyGroups = () => Object.fromEntries(GROUPS.map(g => [g.key, []]));
 
 export default function Caddy() {
+  const isAdmin = useIsAdmin();
   const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [groups, setGroups] = useState(emptyGroups());
@@ -42,6 +44,8 @@ export default function Caddy() {
       <PageTitle title="Cleaning Caddy Contents" sub="Standard setup for all new cleaners.">
         <button className="btn btn-ghost" onClick={() => navigate('/training-hub/overview')}>← Overview</button>
       </PageTitle>
+      {!isAdmin && <div className="notice notice-cyan mb-4"><Icon name="lock" /><div>View only — ask an admin to change this.</div></div>}
+      <fieldset disabled={!isAdmin} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
       <div className="two-col-even">
         <Panel title="Contents checklist" icon="shopping-basket">
           {GROUPS.map((g, gi) => {
@@ -77,6 +81,7 @@ export default function Caddy() {
           <FileDrop multiple={false} accept="image/*" onFiles={upload} label={data.photo_url ? 'Replace photo' : 'Upload a photo of a correctly packed caddy'} />
         </Panel>
       </div>
+      </fieldset>
     </div>
   );
 }

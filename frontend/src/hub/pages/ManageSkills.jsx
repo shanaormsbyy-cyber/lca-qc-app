@@ -4,6 +4,7 @@ import { ArrowUp, ArrowDown, Trash2, Plus, ChevronDown, ChevronRight, Pencil } f
 import api, { errMsg } from '../api';
 import useLoad from '../hooks/useLoad';
 import { PageTitle, Panel, Icon, Loading, EmptyState } from '../components/ui';
+import useIsAdmin from '../lib/useIsAdmin';
 
 const ICONS = ['bath', 'bed-double', 'cooking-pot', 'sofa', 'washing-machine', 'sparkles', 'flask-conical', 'spray-can', 'badge-check',
   'door-open', 'shirt', 'trash-2', 'wind', 'droplets', 'brush', 'shield-check', 'clock', 'star'];
@@ -118,6 +119,11 @@ function DueDaysSetting() {
 }
 
 export default function ManageSkills() {
+  if (!useIsAdmin()) return <Panel><EmptyState icon="lock" text="Only admins can change rooms and skills." /></Panel>;
+  return <ManageSkillsAdmin />;
+}
+
+function ManageSkillsAdmin() {
   const navigate = useNavigate();
   const [skills, reloadSkills] = useLoad(() => api.get('/skills?include_archived=1').then(r => r.data));
   const [rooms, reloadRooms] = useLoad(() => api.get('/skills/rooms?include_archived=1').then(r => r.data));

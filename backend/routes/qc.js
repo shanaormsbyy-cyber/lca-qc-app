@@ -1,6 +1,6 @@
 const express = require('express');
 const db = require('../db');
-const { requireAuth } = require('../middleware/auth');
+const { requireAuth, requireAdmin } = require('../middleware/auth');
 const { setCheckStaff } = require('../lib/checkStaff');
 const { getLoc, and, checkInLoc } = require('../lib/location');
 
@@ -61,7 +61,7 @@ router.get('/checklists/:id', (req, res) => {
   res.json(cl);
 });
 
-router.post('/checklists', (req, res) => {
+router.post('/checklists', requireAdmin, (req, res) => {
   const { name, description, items, repeatable_sections } = req.body;
   let clId;
   db.exec('BEGIN');
@@ -80,7 +80,7 @@ router.post('/checklists', (req, res) => {
   res.json({ id: clId });
 });
 
-router.put('/checklists/:id', (req, res) => {
+router.put('/checklists/:id', requireAdmin, (req, res) => {
   const { name, description, items, repeatable_sections } = req.body;
   const clId = req.params.id;
   db.exec('BEGIN');
@@ -117,13 +117,13 @@ router.put('/checklists/:id', (req, res) => {
   res.json({ ok: true });
 });
 
-router.put('/checklists/:id/archive', (req, res) => {
+router.put('/checklists/:id/archive', requireAdmin, (req, res) => {
   const { archived } = req.body;
   db.prepare('UPDATE qc_checklists SET archived=? WHERE id=?').run(archived ? 1 : 0, req.params.id);
   res.json({ ok: true });
 });
 
-router.delete('/checklists/:id', (req, res) => {
+router.delete('/checklists/:id', requireAdmin, (req, res) => {
   const inUse = db.prepare('SELECT COUNT(*) as cnt FROM qc_checks WHERE checklist_id=?').get(req.params.id);
   if (inUse.cnt > 0) {
     return res.status(409).json({ error: `This checklist is used by ${inUse.cnt} QC check(s) and cannot be deleted. Remove those checks first, or archive this checklist instead.` });
@@ -132,7 +132,7 @@ router.delete('/checklists/:id', (req, res) => {
   res.json({ ok: true });
 });
 
-router.put('/checklists/:id/set-default', (req, res) => {
+router.put('/checklists/:id/set-default', requireAdmin, (req, res) => {
   const { default_for } = req.body; // 'staff', 'property', or null to clear
   if (default_for && !['staff', 'property'].includes(default_for)) {
     return res.status(400).json({ error: 'default_for must be staff, property, or null' });

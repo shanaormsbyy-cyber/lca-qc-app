@@ -192,6 +192,7 @@ db.exec(`
 
 // ── Migrations — safe ALTER TABLE (no-op if column already exists) ─────────────
 const migrations = [
+  "ALTER TABLE managers       ADD COLUMN role TEXT DEFAULT 'admin'",   // admin | manager (existing accounts stay admin)
   "ALTER TABLE qc_checklists  ADD COLUMN repeatable_sections TEXT DEFAULT '[]'",
   "ALTER TABLE qc_check_items ADD COLUMN room_label TEXT DEFAULT NULL",
   "ALTER TABLE qc_check_items ADD COLUMN na INTEGER DEFAULT 0",

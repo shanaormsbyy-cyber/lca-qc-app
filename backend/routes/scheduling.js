@@ -1,6 +1,6 @@
 const express = require('express');
 const db = require('../db');
-const { requireAuth } = require('../middleware/auth');
+const { requireAuth, requireAdmin } = require('../middleware/auth');
 const { getLoc, and, staffInLoc, propInLoc } = require('../lib/location');
 
 const router = express.Router();
@@ -12,7 +12,7 @@ router.get('/settings', (req, res) => {
   res.json(settings);
 });
 
-router.put('/settings', (req, res) => {
+router.put('/settings', requireAdmin, (req, res) => {
   const upsert = db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)');
   Object.entries(req.body).forEach(([k, v]) => upsert.run(k, String(v)));
   res.json({ ok: true });
