@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Check, Home, Settings } from 'lucide-react';
+import { Check, Home } from 'lucide-react';
 import api, { errMsg } from '../api';
 import useLoad from '../hooks/useLoad';
-import { PageTitle, StatTile, Panel, ProgressCell, StatusPill, Avatar, EmptyState, Loading, Icon, Modal, FileDrop } from '../components/ui';
+import { PageTitle, StatTile, Panel, ProgressCell, StatusPill, Avatar, EmptyState, Loading, FileDrop } from '../components/ui';
 import { StartShadowModal } from '../components/modals';
 import { fmtDate } from '../lib/format';
 
@@ -21,9 +21,7 @@ function ReviewPanel({ periodId, initialShiftId, systems, methodIds, properties,
   }, [shift && shift.id, shift && shift.reviewed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!p) return <Panel title="Shadow Shift Review" icon="clipboard-check"><Loading /></Panel>;
-  const methods = systems.filter(s => methodIds.includes(s.id));
   const updateShift = (patch) => api.put(`/shadow/${p.id}/shifts/${shift.id}`, patch).catch(e => setError(errMsg(e)));
-  const toggle = (id) => setForm(f => ({ ...f, system_ids: f.system_ids.includes(id) ? f.system_ids.filter(x => x !== id) : [...f.system_ids, id] }));
   const complete = async () => {
     setBusy(true); setError('');
     const fd = new FormData();
@@ -64,15 +62,7 @@ function ReviewPanel({ periodId, initialShiftId, systems, methodIds, properties,
           <option value="">—</option>{managers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
         </select></div>
 
-      <label className="form-label">Coaching &amp; Observation</label>
-      {methods.length === 0 ? <div className="muted small mb-4">No coaching methods set — choose them in Shadow Period Settings.</div> : methods.map(m => (
-        <label key={m.id} className={`method-row${form.system_ids.includes(m.id) ? ' on' : ''}`}>
-          <Icon name={m.icon} size={20} style={{ color: 'var(--cyan)' }} />
-          <div className="grow"><div className="strong small">{m.name}</div><div className="muted small">{m.description}</div></div>
-          <input type="checkbox" checked={form.system_ids.includes(m.id)} onChange={() => toggle(m.id)} />
-        </label>
-      ))}
-      <div className="form-group mt-16"><label className="form-label">Shift Review Notes</label>
+      <div className="form-group"><label className="form-label">Shift Review Notes</label>
         <textarea className="form-textarea" value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} placeholder="What improved, what still needs prompting, focus for next shift" /></div>
       <div className="form-group"><label className="form-label">Evidence (optional)</label>
         <FileDrop onFiles={fs => setFiles(prev => [...prev, ...fs])} label="Drag & drop photos or videos, or click to upload" />
@@ -92,28 +82,6 @@ function ReviewPanel({ periodId, initialShiftId, systems, methodIds, properties,
   );
 }
 
-function SettingsModal({ systems, onClose }) {
-  const [s, setS] = useState(null);
-  const [error, setError] = useState('');
-  useEffect(() => { api.get('/settings').then(r => setS(r.data)); }, []);
-  const save = async () => { try { await api.put('/settings', { shadow_shift_count: Number(s.shadow_shift_count), shadow_method_system_ids: s.shadow_method_system_ids }); onClose(); } catch (e) { setError(errMsg(e)); } };
-  return (
-    <Modal title="Shadow Period Settings" onClose={onClose} footer={<><button className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary" onClick={save}>Save</button></>}>
-      {!s ? <Loading /> : <>
-        <div className="form-group"><label className="form-label">Shifts per shadow period</label>
-          <input type="number" min="1" max="20" className="form-input" value={s.shadow_shift_count} onChange={e => setS({ ...s, shadow_shift_count: e.target.value })} />
-          <div className="muted small mt-4">Applies to shadow periods started from now on.</div></div>
-        <label className="form-label">Coaching methods to observe</label>
-        {systems.map(sy => (
-          <label key={sy.id} className="check-row"><input type="checkbox" checked={s.shadow_method_system_ids.includes(sy.id)}
-            onChange={() => setS({ ...s, shadow_method_system_ids: s.shadow_method_system_ids.includes(sy.id) ? s.shadow_method_system_ids.filter(x => x !== sy.id) : [...s.shadow_method_system_ids, sy.id] })} /><span>{sy.name}</span></label>
-        ))}
-        {error && <div className="form-error">{error}</div>}
-      </>}
-    </Modal>
-  );
-}
-
 export default function ShadowPeriod() {
   const [params, setParams] = useSearchParams();
   const [rows] = useLoad(() => api.get('/shadow').then(r => r.data));
@@ -126,7 +94,6 @@ export default function ShadowPeriod() {
   const [mentor, setMentor] = useState('');
   const [selected, setSelected] = useState(Number(params.get('period')) || null);
   const [start, setStart] = useState(!!params.get('start'));
-  const [showSettings, setShowSettings] = useState(false);
 
   if (!rows || !stats || !settings || !systems || !properties || !managers) return <Loading />;
   const shown = rows.filter(r => (!status || r.status === status) && (!mentor || r.mentor_id === Number(mentor)));
@@ -136,7 +103,6 @@ export default function ShadowPeriod() {
   return (
     <div>
       <PageTitle title="Shadow Period" sub="Monitor supported shifts and practical development.">
-        <button className="btn btn-ghost" onClick={() => setShowSettings(true)}><Settings size={16} /> Shadow Period Settings</button>
         <button className="btn btn-primary" onClick={() => setStart(true)}>+ Start Shadow Period</button>
       </PageTitle>
       <div className="tiles">
@@ -179,7 +145,6 @@ export default function ShadowPeriod() {
           : <Panel title="Shadow Shift Review" icon="clipboard-check"><EmptyState text="Select a shadow period to review its shifts." /></Panel>}
       </div>
       {start && <StartShadowModal onClose={(id) => { setStart(false); if (params.get('start')) setParams({}); if (id) setSelected(id); }} />}
-      {showSettings && <SettingsModal systems={systems} onClose={() => setShowSettings(false)} />}
     </div>
   );
 }
