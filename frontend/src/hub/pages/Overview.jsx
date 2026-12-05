@@ -82,17 +82,12 @@ export default function Overview() {
       </div>
 
       <div className="two-col-even">
-        <Panel title="Training Progress Overview" icon="bar-chart-3" right={<button className="panel-link" onClick={() => navigate('/training-hub/competencies')}>View Report <ArrowRight size={14} /></button>}>
+        <Panel title="Training Progress Overview" icon="bar-chart-3">
           <div className="row-gap" style={{ gap: 24, alignItems: 'center' }}>
             <Ring pct={s.competencyRingPct} label="Competency Completion" />
-            <div className="grow" style={{ minWidth: 200 }}>
-              {s.skillProgress.map(sk => (
-                <div key={sk.skill_id} className="row-gap" style={{ marginBottom: 10, flexWrap: 'nowrap' }}>
-                  <Icon name={sk.icon} size={16} className="muted" />
-                  <span className="small" style={{ width: 120 }}>{sk.name}</span>
-                  <ProgressCell pct={sk.pct} tone={sk.total && sk.competent === sk.total ? 'green' : 'cyan'} label={`${sk.competent} of ${sk.total}`} />
-                </div>
-              ))}
+            <div className="grow">
+              <p className="muted small mb-4">See every skill's progress across your trainees.</p>
+              <button className="btn btn-primary" onClick={() => navigate('/training-hub/competencies')}>View report <ArrowRight size={14} /></button>
             </div>
           </div>
         </Panel>
