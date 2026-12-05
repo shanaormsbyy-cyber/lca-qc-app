@@ -148,7 +148,7 @@ function FoundationsStage({ ob }) {
   );
 }
 
-// ── Stage 3: Room competencies ───────────────────────────────────────────────
+// ── Stage 3: Competencies ───────────────────────────────────────────────
 function CompetenciesStage({ ob }) {
   const navigate = useNavigate();
   const [comps] = useLoad(() => api.get('/competencies', { params: { staff_id: ob.staff_id } }).then(r => r.data), [ob.staff_id]);
@@ -171,12 +171,28 @@ function CompetenciesStage({ ob }) {
       <button className="btn btn-secondary btn-sm" onClick={() => setAssess(c)}>Assess</button>
     </div>
   );
+  // Group by the room/area each skill is set up in (rows already come room-ordered).
+  const byRoom = (list) => {
+    const groups = [];
+    for (const c of list) {
+      const name = c.room_name || 'Other';
+      let g = groups.find(x => x.name === name);
+      if (!g) groups.push(g = { name, rows: [] });
+      g.rows.push(c);
+    }
+    return groups.map(g => (
+      <div key={g.name} className="mb-4">
+        <div className="strong small mt-16 mb-4" style={{ color: 'var(--cyan)' }}>{g.name} · {g.rows.length}</div>
+        {g.rows.map(row)}
+      </div>
+    ));
+  };
   return (
     <Panel title="Competencies" icon="award" right={<button className="btn btn-ghost btn-sm" onClick={() => navigate(`/training-hub/trainees/${ob.staff_id}`)}>Add or change skills</button>}>
       <div className="row-gap mb-4"><span className="small muted">Required skills signed off</span><span className="grow" /><span className="strong">{competent} of {required.length}</span></div>
       <ProgressBar pct={required.length ? (competent / required.length) * 100 : 0} tone={required.length && competent === required.length ? 'green' : 'cyan'} />
-      <div className="mt-16">{required.length === 0 ? <EmptyState text="No required skills." /> : required.map(row)}</div>
-      {other.length > 0 && <><div className="strong small mt-16 mb-4">Other skills</div>{other.map(row)}</>}
+      <div className="mt-4">{required.length === 0 ? <EmptyState text="No required skills." /> : byRoom(required)}</div>
+      {other.length > 0 && <><div className="strong mt-16 mb-4">Other skills (not required)</div>{byRoom(other)}</>}
       {assess && <AssessmentModal competency={{ ...assess, staff_name: ob.staff_name }} onClose={() => setAssess(null)} />}
     </Panel>
   );
