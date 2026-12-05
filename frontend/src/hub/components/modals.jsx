@@ -417,13 +417,17 @@ export function StageControl({ onboarding, onMoved }) {
 
 // ── Start shadow period ──────────────────────────────────────────────────────
 export function StartShadowModal({ onClose, presetStaffId }) {
-  const staff = useList('/people/staff');
+  // Only people added as trainees, and not already in a shadow period.
+  const trainees = useList('/trainees');
+  const periods = useList('/shadow');
+  const inShadow = new Set(periods.map(p => p.staff_id));
+  const staff = trainees.filter(t => !inShadow.has(t.staff_id) || t.staff_id === Number(presetStaffId)).map(t => ({ id: t.staff_id, name: t.name }));
   const managers = useList('/people/managers');
-  const [form, setForm] = useState({ staff_id: presetStaffId || '', mentor_id: '' });
+  const [form, setForm] = useState({ staff_id: presetStaffId || '', mentor_id: '', shift_count: '5' });
   const [error, setError] = useState('');
   const save = async () => {
     try {
-      const r = await api.post('/shadow', { staff_id: Number(form.staff_id), mentor_id: form.mentor_id ? Number(form.mentor_id) : undefined });
+      const r = await api.post('/shadow', { staff_id: Number(form.staff_id), mentor_id: form.mentor_id ? Number(form.mentor_id) : undefined, shift_count: Number(form.shift_count) });
       onClose(r.data.id);
     } catch (e) { setError(errMsg(e)); }
   };
@@ -437,12 +441,16 @@ export function StartShadowModal({ onClose, presetStaffId }) {
           <option value="">Choose…</option>
           {staff.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
+        {staff.length === 0 && <div className="muted small mt-4">No trainees to choose — add them in Trainees first.</div>}
       </Field>
       <Field label="Mentor">
         <select className="form-select" value={form.mentor_id} onChange={e => setForm({ ...form, mentor_id: e.target.value })}>
           <option value="">Me</option>
           {managers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
         </select>
+      </Field>
+      <Field label="Number of shadow shifts">
+        <input type="number" min="1" max="20" className="form-input" style={{ maxWidth: 120 }} value={form.shift_count} onChange={e => setForm({ ...form, shift_count: e.target.value })} />
       </Field>
       {error && <div className="form-error">{error}</div>}
     </Modal>

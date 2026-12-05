@@ -6,10 +6,7 @@ const { recordUse, removeUses } = require('../lib/usage');
 const { makeUpload, handleUpload, uploadedFiles, cleanupFiles } = require('../middleware/upload');
 const { photosFor, saveAttachments } = require('./competencies');
 
-function shiftCountSetting(db) {
-  const v = Number(db.prepare("SELECT value FROM settings WHERE key = 'shadow_shift_count'").get()?.value);
-  return Number.isInteger(v) && v > 0 ? v : 5;
-}
+const validCount = (v) => Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 20;
 
 function shiftsOf(db, periodId) {
   return db.prepare(`SELECT sh.*, p.name AS property_name, m.name AS mentor_name FROM shadow_shifts sh
@@ -60,11 +57,12 @@ module.exports = (db, { uploadsDir }) => {
   });
 
   router.post('/', (req, res) => {
-    const { staff_id, mentor_id } = req.body || {};
+    const { staff_id, mentor_id, shift_count } = req.body || {};
     if (!staff_id) return res.status(400).json({ error: 'Trainee is required' });
+    if (shift_count !== undefined && !validCount(shift_count)) return res.status(400).json({ error: 'Shifts must be 1–20' });
     const id = db.tx(() => {
       const ob = db.prepare("SELECT id FROM onboardings WHERE staff_id = ? AND status = 'active'").get(staff_id);
-      const n = shiftCountSetting(db);
+      const n = shift_count !== undefined ? Number(shift_count) : 5;
       const pid = Number(db.prepare('INSERT INTO shadow_periods (staff_id, mentor_id, onboarding_id, shift_count) VALUES (?, ?, ?, ?)')
         .run(staff_id, mentor_id || req.manager.id, ob ? ob.id : null, n).lastInsertRowid);
       const ins = db.prepare('INSERT INTO shadow_shifts (shadow_period_id, shift_number, mentor_id) VALUES (?, ?, ?)');
@@ -73,6 +71,32 @@ module.exports = (db, { uploadsDir }) => {
     });
     emit();
     res.json({ id });
+  });
+
+  // Change how many shifts this person's shadow period has. Shifts are added at the end; only
+  // shifts that haven't been reviewed can be removed.
+  router.put('/:id', (req, res) => {
+    const p = db.prepare('SELECT * FROM shadow_periods WHERE id = ?').get(Number(req.params.id));
+    if (!p) return res.status(404).json({ error: 'Not found' });
+    const n = Number((req.body || {}).shift_count);
+    if (!validCount(n)) return res.status(400).json({ error: 'Shifts must be 1–20' });
+    if (p.status === 'signed_off') return res.status(400).json({ error: 'This shadow period is already signed off' });
+    const shifts = shiftsOf(db, p.id);
+    if (shifts.some(s => s.shift_number > n && s.reviewed)) {
+      return res.status(400).json({ error: `Shifts after ${n} have already been reviewed — can't go below ${Math.max(...shifts.filter(s => s.reviewed).map(s => s.shift_number))}` });
+    }
+    db.tx(() => {
+      for (const s of shifts.filter(x => x.shift_number > n)) {
+        removeUses(db, 'shadow', s.id);
+        db.prepare("DELETE FROM attachments WHERE owner_type = 'shadow_shift' AND owner_id = ?").run(s.id);
+        db.prepare('DELETE FROM shadow_shifts WHERE id = ?').run(s.id);
+      }
+      const ins = db.prepare('INSERT INTO shadow_shifts (shadow_period_id, shift_number, mentor_id) VALUES (?, ?, ?)');
+      for (let i = shifts.length + 1; i <= n; i++) ins.run(p.id, i, p.mentor_id);
+      db.prepare('UPDATE shadow_periods SET shift_count = ? WHERE id = ?').run(n, p.id);
+    });
+    emit();
+    res.json({ ok: true });
   });
 
   router.put('/:id/shifts/:shiftId', (req, res) => {
@@ -123,8 +147,13 @@ module.exports = (db, { uploadsDir }) => {
 
   router.delete('/:id', (req, res) => {
     const id = Number(req.params.id);
-    for (const s of db.prepare('SELECT id FROM shadow_shifts WHERE shadow_period_id = ?').all(id)) removeUses(db, 'shadow', s.id);
-    db.prepare('DELETE FROM shadow_periods WHERE id = ?').run(id);
+    db.tx(() => {
+      for (const s of db.prepare('SELECT id FROM shadow_shifts WHERE shadow_period_id = ?').all(id)) {
+        removeUses(db, 'shadow', s.id);
+        db.prepare("DELETE FROM attachments WHERE owner_type = 'shadow_shift' AND owner_id = ?").run(s.id);
+      }
+      db.prepare('DELETE FROM shadow_periods WHERE id = ?').run(id);
+    });
     emit();
     res.json({ ok: true });
   });

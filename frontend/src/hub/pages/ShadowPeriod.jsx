@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Check, Home } from 'lucide-react';
+import { Check, Home, Trash2 } from 'lucide-react';
 import api, { errMsg } from '../api';
 import useLoad from '../hooks/useLoad';
 import { PageTitle, StatTile, Panel, ProgressCell, StatusPill, Avatar, EmptyState, Loading, FileDrop } from '../components/ui';
 import { StartShadowModal } from '../components/modals';
 import { fmtDate } from '../lib/format';
 
-function ReviewPanel({ periodId, initialShiftId, systems, methodIds, properties, managers }) {
+function ReviewPanel({ periodId, initialShiftId, systems, methodIds, properties, managers, onDelete }) {
   const [p] = useLoad(() => api.get(`/shadow/${periodId}`).then(r => r.data), [periodId]);
   const [shiftId, setShiftId] = useState(initialShiftId || null);
   const [form, setForm] = useState({ notes: '', system_ids: [] });
@@ -31,6 +31,10 @@ function ReviewPanel({ periodId, initialShiftId, systems, methodIds, properties,
     try { await api.post(`/shadow/${p.id}/shifts/${shift.id}/review`, fd); setFiles([]); }
     catch (e) { setError(errMsg(e)); } finally { setBusy(false); }
   };
+  const setCount = async (n) => {
+    if (!n || n === p.shift_count) return;
+    try { await api.put(`/shadow/${p.id}`, { shift_count: n }); setError(''); } catch (e) { setError(errMsg(e)); }
+  };
   const signoff = async () => {
     if (!window.confirm(`Sign off ${p.staff_name}'s shadow period?`)) return;
     try { await api.post(`/shadow/${p.id}/signoff`); } catch (e) { setError(errMsg(e)); }
@@ -42,6 +46,15 @@ function ReviewPanel({ periodId, initialShiftId, systems, methodIds, properties,
         <Avatar name={p.staff_name} size={40} />
         <div className="grow"><div className="strong">{p.staff_name}</div><div className="muted small">Shadow Shift {shift.shift_number} of {p.shift_count}{shift.property_name ? ` · ${shift.property_name}` : ''}</div></div>
         <StatusPill status={p.status} />
+      </div>
+      <div className="row-gap mb-4">
+        {p.status !== 'signed_off' && <>
+          <span className="small muted">Number of shifts</span>
+          <input key={p.shift_count} type="number" min="1" max="20" className="form-input" style={{ width: 72, padding: '6px 8px' }} defaultValue={p.shift_count}
+            onBlur={e => setCount(Number(e.target.value))} onKeyDown={e => e.key === 'Enter' && e.target.blur()} />
+        </>}
+        <span className="grow" />
+        <button className="btn btn-danger btn-sm" onClick={() => onDelete(p)}><Trash2 size={14} /> Remove from shadow period</button>
       </div>
       <div className="row-gap mb-4">
         {p.shifts.map(s => (
@@ -98,6 +111,10 @@ export default function ShadowPeriod() {
   if (!rows || !stats || !settings || !systems || !properties || !managers) return <Loading />;
   const shown = rows.filter(r => (!status || r.status === status) && (!mentor || r.mentor_id === Number(mentor)));
   const active = selected || (shown.find(r => r.status !== 'signed_off') || shown[0])?.id;
+  const removePeriod = async (r) => {
+    if (!window.confirm(`Remove ${r.staff_name} from the shadow period? Their shift reviews will be deleted. This can't be undone.`)) return;
+    try { await api.delete(`/shadow/${r.id}`); if (selected === r.id) setSelected(null); } catch (e) { window.alert(errMsg(e)); }
+  };
   const mentors = [...new Map(rows.filter(r => r.mentor_id).map(r => [r.mentor_id, r.mentor_name])).entries()];
 
   return (
@@ -124,7 +141,7 @@ export default function ShadowPeriod() {
           {shown.length === 0 ? <EmptyState icon="users" text={rows.length ? 'No matches.' : 'No shadow periods yet.'} action={<button className="btn btn-primary btn-sm" onClick={() => setStart(true)}>Start Shadow Period</button>} /> : (
             <div className="table-scroll">
               <table className="hub-table">
-                <thead><tr><th>Employee</th><th>Assigned mentor</th><th>Property</th><th>Shift progress</th><th>Latest review</th><th>Status</th></tr></thead>
+                <thead><tr><th>Employee</th><th>Assigned mentor</th><th>Property</th><th>Shift progress</th><th>Latest review</th><th>Status</th><th></th></tr></thead>
                 <tbody>
                   {shown.map(r => (
                     <tr key={r.id} className={`clickable${r.id === active ? ' selected' : ''}`} onClick={() => setSelected(r.id)}>
@@ -134,6 +151,7 @@ export default function ShadowPeriod() {
                       <td><ProgressCell pct={(r.shifts_reviewed / r.shift_count) * 100} tone={r.shifts_reviewed >= r.shift_count ? 'green' : 'cyan'} label={`${r.shifts_reviewed} / ${r.shift_count}`} /></td>
                       <td>{r.latest_review_at ? <span className="small">{fmtDate(r.latest_review_at)}<br /><span style={{ color: 'var(--green)' }}>✓ Reviewed</span></span> : <span className="muted">—</span>}</td>
                       <td><StatusPill status={r.status} /></td>
+                      <td onClick={e => e.stopPropagation()}><button className="icon-btn danger" title="Remove from shadow period" onClick={() => removePeriod(r)}><Trash2 size={14} /></button></td>
                     </tr>
                   ))}
                 </tbody>
@@ -141,7 +159,7 @@ export default function ShadowPeriod() {
             </div>
           )}
         </Panel>
-        {active ? <ReviewPanel key={active} periodId={active} initialShiftId={Number(params.get('shift')) || null} systems={systems} methodIds={settings.shadow_method_system_ids} properties={properties} managers={managers} />
+        {active ? <ReviewPanel key={active} periodId={active} initialShiftId={Number(params.get('shift')) || null} systems={systems} methodIds={settings.shadow_method_system_ids} properties={properties} managers={managers} onDelete={removePeriod} />
           : <Panel title="Shadow Shift Review" icon="clipboard-check"><EmptyState text="Select a shadow period to review its shifts." /></Panel>}
       </div>
       {start && <StartShadowModal onClose={(id) => { setStart(false); if (params.get('start')) setParams({}); if (id) setSelected(id); }} />}
