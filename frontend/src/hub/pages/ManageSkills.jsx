@@ -92,6 +92,31 @@ function AddSkill({ roomId, onAdded }) {
   );
 }
 
+// Standard due date for competencies: N days after a trainee is onboarded. Trainers can still change it per trainee.
+function DueDaysSetting() {
+  const [days, setDays] = useState('');
+  const [saved, setSaved] = useState('');
+  const [err, setErr] = useState('');
+  useEffect(() => { api.get('/settings').then(r => { setDays(String(r.data.competency_due_days)); setSaved(String(r.data.competency_due_days)); }).catch(() => {}); }, []);
+  const save = async () => {
+    if (days === saved) return;
+    try { await api.put('/settings', { competency_due_days: Number(days) }); setSaved(days); setErr(''); }
+    catch (e) { setErr(errMsg(e)); setDays(saved); }
+  };
+  return (
+    <Panel className="mb-4">
+      <div className="row-gap">
+        <Icon name="calendar-clock" size={18} style={{ color: 'var(--cyan)' }} />
+        <span className="strong small">Standard due date:</span>
+        <input type="number" min="1" max="365" className="form-input" style={{ width: 80 }} value={days} onChange={e => setDays(e.target.value)} onBlur={save} onKeyDown={e => e.key === 'Enter' && e.target.blur()} />
+        <span className="small">days after a trainee is onboarded</span>
+        <span className="muted small grow">Trainers can still change it for any trainee.</span>
+        {err && <span className="form-error">{err}</span>}
+      </div>
+    </Panel>
+  );
+}
+
 export default function ManageSkills() {
   const navigate = useNavigate();
   const [skills, reloadSkills] = useLoad(() => api.get('/skills?include_archived=1').then(r => r.data));
@@ -177,6 +202,7 @@ export default function ManageSkills() {
       </PageTitle>
       <div className="notice notice-cyan mb-4"><Icon name="info" /><div>Changes apply to new trainees only. Trainers can still add or remove skills for an individual trainee from their profile.</div></div>
       {error && <div className="notice notice-amber mb-4"><Icon name="alert-triangle" /><div>{error}</div></div>}
+      <DueDaysSetting />
 
       <Panel className="mb-4">
         <div className="row-gap">

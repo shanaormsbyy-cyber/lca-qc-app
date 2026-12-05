@@ -76,7 +76,7 @@ module.exports = (db) => {
         for (const it of rows) ins.run(oid, g.name, g.sort_order, it.text, it.details, it.sort_order);
       }
 
-      const due = addDays(start, Number(setting(db, 'competency_due_days', '21')) || 21);
+      const due = addDays(start, Number(setting(db, 'competency_due_days', '14')) || 14);
       for (const sk of db.prepare('SELECT id FROM skills WHERE required = 1 AND archived = 0 ORDER BY sort_order').all()) {
         ensureCompetency(db, sid, sk.id, { required: 1, due_date: due });
       }

@@ -8,7 +8,7 @@ function readSettings(db) {
   return {
     shadow_shift_count: Number(get('shadow_shift_count')) || 5,
     shadow_method_system_ids: methods,
-    competency_due_days: Number(get('competency_due_days')) || 21,
+    competency_due_days: Number(get('competency_due_days')) || 14,
   };
 }
 

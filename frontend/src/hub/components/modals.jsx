@@ -278,7 +278,7 @@ export function AssessmentModal({ competency, onClose }) {
 export function AssignAssessmentModal({ onClose, presetStaffId }) {
   const staff = useList('/people/staff');
   const skills = useList('/skills');
-  const [dueDays, setDueDays] = useState(21);
+  const [dueDays, setDueDays] = useState(14);
   const [form, setForm] = useState({ staff_id: presetStaffId || '', skill_id: '', new_skill: '', required: true, due_date: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
