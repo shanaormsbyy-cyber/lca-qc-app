@@ -108,12 +108,6 @@ function ResourceFiles({ params, setParams, tabs }) {
           </div>
           <div className="row-gap">
             <div className="hub-search" style={{ width: 200 }}><Search size={14} /><input placeholder="Search…" value={q} onChange={e => setQ(e.target.value)} /></div>
-            <select className="form-select" value={category} onChange={e => setParam('category_id', e.target.value)}>
-              <option value="">All categories</option>{cats.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-            <select className="form-select" value={system} onChange={e => setParam('system_id', e.target.value)}>
-              <option value="">All systems</option>{systems.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </select>
           </div>
         </div>
         {error && <div className="form-error mb-4">{error}</div>}
