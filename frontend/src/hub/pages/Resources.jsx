@@ -46,19 +46,9 @@ function UploadModal({ cats, systems, onClose }) {
         <div className="form-group"><label className="form-label">Link (e.g. YouTube, Google Drive)</label><input className="form-input" value={form.url} placeholder="https://" onChange={e => setForm({ ...form, url: e.target.value })} /></div>
       )}
       <div className="form-group"><label className="form-label">Title</label><input className="form-input" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} /></div>
-      <div className="form-row">
-        <div className="form-group"><label className="form-label">Type</label>
-          <select className="form-select" value={form.type} onChange={e => setForm({ ...form, type: e.target.value })}>
-            {Object.entries(TYPES).map(([k, [, l]]) => <option key={k} value={k}>{l}</option>)}
-          </select></div>
-        <div className="form-group"><label className="form-label">Category</label>
-          <select className="form-select" value={form.category_id} onChange={e => setForm({ ...form, category_id: e.target.value })}>
-            <option value="">—</option>{cats.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select></div>
-      </div>
-      <div className="form-group"><label className="form-label">Training system (optional)</label>
-        <select className="form-select" value={form.system_id} onChange={e => setForm({ ...form, system_id: e.target.value })}>
-          <option value="">—</option>{systems.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+      <div className="form-group"><label className="form-label">Type</label>
+        <select className="form-select" value={form.type} onChange={e => setForm({ ...form, type: e.target.value })}>
+          {Object.entries(TYPES).map(([k, [, l]]) => <option key={k} value={k}>{l}</option>)}
         </select></div>
       {error && <div className="form-error">{error}</div>}
     </Modal>
