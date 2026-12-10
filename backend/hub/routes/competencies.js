@@ -266,6 +266,23 @@ module.exports = (db, { uploadsDir }) => {
     res.json(rows.map(a => ({ ...a, photos: photosFor(db, 'assessment', a.id) })));
   });
 
+  // Remove one assessment (e.g. a duplicate). The skill's level falls back to the latest remaining assessment.
+  router.delete('/:id/assessments/:aid', (req, res) => {
+    const cid = Number(req.params.id);
+    const a = db.prepare('SELECT * FROM assessments WHERE id = ? AND competency_id = ?').get(Number(req.params.aid), cid);
+    if (!a) return res.status(404).json({ error: 'Assessment not found' });
+    db.tx(() => {
+      db.prepare("DELETE FROM attachments WHERE owner_type = 'assessment' AND owner_id = ?").run(a.id);
+      db.prepare('DELETE FROM assessments WHERE id = ?').run(a.id);
+      const last = db.prepare('SELECT level, score FROM assessments WHERE competency_id = ? ORDER BY date DESC, id DESC LIMIT 1').get(cid);
+      if (last) db.prepare('UPDATE competencies SET level = ?, progress = ? WHERE id = ?')
+        .run(last.level, last.score == null ? LEVEL_PROGRESS[last.level] : last.score, cid);
+      else db.prepare("UPDATE competencies SET level = 'not_started', progress = 0 WHERE id = ?").run(cid);
+    });
+    emit();
+    res.json({ ok: true });
+  });
+
   router.delete('/:id', (req, res) => {
     db.prepare('DELETE FROM competencies WHERE id = ?').run(Number(req.params.id));
     emit();

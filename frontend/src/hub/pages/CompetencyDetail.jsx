@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { Check, X } from 'lucide-react';
+import { Check, X, Trash2 } from 'lucide-react';
 import api from '../api';
 import useLoad from '../hooks/useLoad';
 import { Panel, StatusPill, Avatar, Loading, Icon, EmptyState } from '../components/ui';
@@ -32,6 +32,11 @@ export default function CompetencyDetail() {
   const [action, setAction] = useState(null);
   const [openPhoto, setOpenPhoto] = useState(null);
   if (!c) return <Loading />;
+  const removeAssessment = async (a) => {
+    if (!window.confirm(`Delete the ${LEVELS[a.level]?.label || ''} assessment from ${fmtDate(a.date)}? This can't be undone.`)) return;
+    try { await api.delete(`/competencies/${c.id}/assessments/${a.id}`); }
+    catch (e) { window.alert(e.response?.data?.error || 'Could not delete assessment'); }
+  };
 
   return (
     <div className="stack">
@@ -92,6 +97,8 @@ export default function CompetencyDetail() {
                 <span className="strong small">{fmtDate(a.date)}</span>
                 <span className="muted small">by {a.manager_name || '—'}</span>
                 {a.is_baseline ? <span className="pill pill-grey">Already trained</span> : null}
+                <span className="grow" />
+                <button className="icon-btn danger" title="Delete this assessment" onClick={() => removeAssessment(a)}><Trash2 size={14} /></button>
               </div>
               {a.notes && <div className="small mt-4" style={{ whiteSpace: 'pre-wrap' }}>{a.notes}</div>}
               {a.criteria.length > 0 && (
